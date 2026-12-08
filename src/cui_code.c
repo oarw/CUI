@@ -1,7 +1,6 @@
 /* Code block with syntax highlighting, and a JSON viewer. */
 #include "cui_internal.h"
 
-#define cui__fs cui__fsz
 
 /* ------------------------------------------------------------------------ */
 /* Tokenizer                                                                */
@@ -37,6 +36,24 @@ static const char *const kw_go[] = { "func", "package", "import", "var", "const"
 static const char *const ty_go[] = { "int", "int64", "int32", "uint", "uint64", "float64", "float32", "string", "bool", "byte", "rune", "error", NULL };
 static const char *const kw_sh[] = { "if", "then", "else", "elif", "fi", "for", "in", "do", "done", "while", "case", "esac", "function",
                                      "return", "export", "local", "echo", "cd", "sudo", "cmake", "make", "git", "apt", "brew", NULL };
+static const char *const kw_sql[] = { "select", "from", "where", "and", "or", "not", "in", "is", "as", "on", "join", "inner", "left",
+                                      "right", "full", "outer", "cross", "natural", "using", "group", "by", "order", "having", "limit",
+                                      "offset", "fetch", "first", "next", "rows", "only", "union", "all", "intersect", "except",
+                                      "distinct", "insert", "into", "values", "update", "set", "delete", "create", "table", "view",
+                                      "index", "unique", "primary", "key", "foreign", "references", "constraint", "check", "default",
+                                      "alter", "add", "drop", "column", "rename", "to", "if", "exists", "cascade", "restrict",
+                                      "truncate", "begin", "commit", "rollback", "transaction", "savepoint", "with", "recursive",
+                                      "case", "when", "then", "else", "end", "like", "ilike", "between", "asc", "desc", "nulls",
+                                      "over", "partition", "window", "filter", "within", "returning", "conflict", "do", "nothing",
+                                      "replace", "explain", "analyze", "grant", "revoke", "materialized", "temporary", "temp",
+                                      "schema", "database", "trigger", "function", "procedure", "returns", "language", "declare",
+                                      "lateral", "cast", "any", "some", "qualify", "pivot", "unpivot", "summarize", "pragma",
+                                      "vacuum", "attach", "detach", "copy", "show", "describe", NULL };
+static const char *const ty_sql[] = { "integer", "int", "smallint", "bigint", "tinyint", "hugeint", "decimal", "numeric", "real",
+                                      "float", "double", "precision", "boolean", "bool", "char", "varchar", "text", "string", "date",
+                                      "time", "timestamp", "timestamptz", "interval", "uuid", "json", "jsonb", "blob", "bytea",
+                                      "serial", "bigserial", "money", "xml", "array", "map", "struct", NULL };
+static const char *const const_sql[] = { "null", "true", "false", NULL };
 static const char *const none[] = { NULL };
 
 cui__lang cui__lang_for(const char *lang) {
@@ -54,12 +71,28 @@ cui__lang cui__lang_for(const char *lang) {
         l.kw = kw_go; l.types = ty_go; l.line_comment = "//"; l.block_comments = true; l.backtick = true;
     } else if (!strcmp(lang, "shell") || !strcmp(lang, "sh") || !strcmp(lang, "bash")) {
         l.kw = kw_sh; l.line_comment = "#"; l.no_caps_types = true;
+    } else if (!strcmp(lang, "sql")) {
+        l.kw = kw_sql; l.types = ty_sql; l.consts = const_sql; l.line_comment = "--"; l.block_comments = true;
+        l.no_caps_types = true; l.fold_case = true;
+    } else if (!strcmp(lang, "text") || !strcmp(lang, "plain")) {
+        l.plain = true;
     }
     return l;
 }
 
-static bool cui__in_list(const char *const *list, const char *s, int n) {
-    for (int k = 0; list[k]; k++) if ((int)strlen(list[k]) == n && strncmp(list[k], s, (size_t)n) == 0) return true;
+/* fold: the word matches in any case (the lists are lowercase) */
+static bool cui__in_list(const char *const *list, const char *s, int n, bool fold) {
+    for (int k = 0; list[k]; k++) {
+        if ((int)strlen(list[k]) != n) continue;
+        int j = 0;
+        while (j < n) {
+            char c = s[j];
+            if (fold && c >= 'A' && c <= 'Z') c = (char)(c + 32);
+            if (list[k][j] != c) break;
+            j++;
+        }
+        if (j == n) return true;
+    }
     return false;
 }
 static bool cui__ident_start(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || (unsigned char)c >= 0x80; }
@@ -69,6 +102,7 @@ static bool cui__ident_char(char c) { return cui__ident_start(c) || (c >= '0' &&
 int cui__tokenize(const cui__lang *L, bool json, const char *s, int n, bool *in_block, cui__tok *out, int cap) {
     int count = 0, i = 0;
 #define EMIT(st, ln, k) do { if (count < cap) { out[count].start = (st); out[count].len = (ln); out[count].kind = (uint8_t)(k); count++; } } while (0)
+    if (L->plain) { if (n > 0) EMIT(0, n, TK_TEXT); return count; }
     while (i < n) {
         if (*in_block) {
             int st = i;
@@ -112,8 +146,9 @@ int cui__tokenize(const cui__lang *L, bool json, const char *s, int n, bool *in_
             int len = i - st;
             int kind = TK_TEXT;
             if (json) kind = TK_CONST;
-            else if (cui__in_list(L->kw, s + st, len)) kind = TK_KEYWORD;
-            else if (cui__in_list(L->types, s + st, len)) kind = TK_TYPE;
+            else if (cui__in_list(L->kw, s + st, len, L->fold_case)) kind = TK_KEYWORD;
+            else if (cui__in_list(L->types, s + st, len, L->fold_case)) kind = TK_TYPE;
+            else if (L->consts && cui__in_list(L->consts, s + st, len, L->fold_case)) kind = TK_CONST;
             else if ((len == 4 && (!strncmp(s + st, "true", 4) || !strncmp(s + st, "NULL", 4) || !strncmp(s + st, "None", 4) || !strncmp(s + st, "null", 4))) ||
                      (len == 5 && (!strncmp(s + st, "false", 5) || !strncmp(s + st, "False", 5))) || (len == 4 && !strncmp(s + st, "True", 4)))
                 kind = TK_CONST;
@@ -147,18 +182,28 @@ void cui__syntax_colors(cui_ctx *ui, cui_color *c) {
     c[TK_CONST] = dark ? cui_oklch(0.80f, 0.13f, 60, 1) : cui_oklch(0.58f, 0.16f, 50, 1);
 }
 
-/* The highlighter for other components (the diff viewer): one line at a time,
- * the token kinds index the colors from cui__code_colors. */
-typedef char cui__code_kinds_match[TK_COUNT == CUI__CODE_KINDS ? 1 : -1];
-int cui__code_tokens(const char *lang, const char *s, int n, bool *in_block, cui__code_tok *out, int cap) {
+/* the highlighter by language name, for other components (the diff viewer) */
+int cui__tokenize_lang(const char *lang, const char *s, int n, bool *in_block, cui__tok *out, int cap) {
     bool json = lang && !strcmp(lang, "json");
     cui__lang L = cui__lang_for(json ? NULL : lang);
-    cui__tok toks[256];
-    int count = cui__tokenize(&L, json, s, n, in_block, toks, cap < 256 ? cap : 256);
-    for (int k = 0; k < count; k++) { out[k].start = toks[k].start; out[k].len = toks[k].len; out[k].kind = toks[k].kind; }
-    return count;
+    return cui__tokenize(&L, json, s, n, in_block, out, cap < 256 ? cap : 256);
 }
-void cui__code_colors(cui_ctx *ui, cui_color *colors) { cui__syntax_colors(ui, colors); }
+
+float cui__draw_code_line(cui_ctx *ui, const char *lang, const char *s, int n, bool *in_block, float x, float y, float size, const cui_color *colors, float max_x) {
+    if (!lang) {
+        cui__draw_text_line(ui, CUI_FONT_MONO, size, x, y, colors[TK_TEXT], s, n, true);
+        return x + cui__text_width(ui, CUI_FONT_MONO, size, s, n, true);
+    }
+    cui__tok tk[256];
+    int nt = cui__tokenize_lang(lang, s, n, in_block, tk, 256), pos = 0;
+    for (int t = 0; t < nt && x <= max_x; t++) {
+        if (tk[t].start > pos) x += cui__text_width(ui, CUI_FONT_MONO, size, s + pos, tk[t].start - pos, true);
+        cui__draw_text_line(ui, CUI_FONT_MONO, size, x, y, colors[tk[t].kind], s + tk[t].start, tk[t].len, true);
+        x += cui__text_width(ui, CUI_FONT_MONO, size, s + tk[t].start, tk[t].len, true);
+        pos = tk[t].start + tk[t].len;
+    }
+    return x;
+}
 
 /* ------------------------------------------------------------------------ */
 /* Code block                                                               */
@@ -213,7 +258,16 @@ static void cui__paint_code(cui_ctx *ui, cui_node *n, void *data) {
     }
 }
 
+static void cui__code_block_ex_body(cui_ctx *ui, const char *id_str, const char *code, const cui_code_opts *o);
+
+/* left to right in any interface: see cui__keep_ltr */
 void cui_code_block_ex(cui_ctx *ui, const char *id_str, const char *code, const cui_code_opts *o) {
+    int first = ui->node_count;
+    cui__code_block_ex_body(ui, id_str, code, o);
+    cui__keep_ltr(ui, first);
+}
+
+static void cui__code_block_ex_body(cui_ctx *ui, const char *id_str, const char *code, const cui_code_opts *o) {
     cui_code_opts d;
     memset(&d, 0, sizeof d);
     if (!o) o = &d;
@@ -297,7 +351,7 @@ void cui_code_block_ex(cui_ctx *ui, const char *id_str, const char *code, const 
     p->size = size; p->lh = lh; p->gutter = gutter; p->pad = pad;
     cui__syntax_colors(ui, p->colors);
     p->gutter_c = cui_alpha(CUI_C(ui, TEXT_MUTED), 0.7f);
-    p->hl_c = cui_alpha(ui->accent == CUI_ACCENT_NEUTRAL ? CUI_C(ui, FOREGROUND) : CUI_C(ui, ACCENT), ui->mode == CUI_THEME_DARK ? 0.12f : 0.08f);
+    p->hl_c = cui_alpha(cui__emphasis(ui), ui->mode == CUI_THEME_DARK ? 0.12f : 0.08f);
     cn->paint = cui__paint_code;
     cn->paint_data = p;
     cui__scroll_end_ex(ui);
@@ -317,17 +371,64 @@ typedef struct { const char *s; int n, i; cui__jnode *nodes; int count, cap; con
 static void cui__jws(cui__jparse *p) { while (p->i < p->n && (p->s[p->i] == ' ' || p->s[p->i] == '\t' || p->s[p->i] == '\n' || p->s[p->i] == '\r')) p->i++; }
 static bool cui__jfail(cui__jparse *p, const char *msg) { if (!p->err) { p->err = msg; p->err_at = p->i; } return false; }
 
+/** Consume a JSON escape, including the four digits of a Unicode escape. */
+static bool cui__jescape(cui__jparse *p) {
+    if (++p->i >= p->n) return cui__jfail(p, "incomplete string escape");
+    char escape = p->s[p->i];
+    if (escape != 'u' && !strchr("\"\\/bfnrt", escape)) return cui__jfail(p, "invalid string escape");
+    p->i++;
+    if (escape != 'u') return true;
+    for (int k = 0; k < 4; k++, p->i++) {
+        if (p->i >= p->n || !strchr("0123456789abcdefABCDEF", p->s[p->i]))
+            return cui__jfail(p, "expected four hexadecimal digits in Unicode escape");
+    }
+    return true;
+}
+
+/** Scan a JSON string and return its original byte range without the quotes. */
 static bool cui__jstring(cui__jparse *p, int *start, int *len) {
     if (p->i >= p->n || p->s[p->i] != '"') return cui__jfail(p, "expected a string");
     int st = ++p->i;
     while (p->i < p->n && p->s[p->i] != '"') {
-        if (p->s[p->i] == '\\') p->i++;
-        else if ((unsigned char)p->s[p->i] < 0x20) return cui__jfail(p, "control character in string");
-        p->i++;
+        if (p->s[p->i] == '\\') {
+            if (!cui__jescape(p)) return false;
+        } else {
+            if ((unsigned char)p->s[p->i] < 0x20) return cui__jfail(p, "control character in string");
+            p->i++;
+        }
     }
     if (p->i >= p->n) return cui__jfail(p, "unterminated string");
     *start = st; *len = p->i - st;
     p->i++;
+    return true;
+}
+
+/** JSON numbers use ASCII digits regardless of the current locale. */
+static bool cui__jdigit(const cui__jparse *p) {
+    return p->i < p->n && p->s[p->i] >= '0' && p->s[p->i] <= '9';
+}
+
+/** Validate the integer, optional fraction, and optional exponent in a JSON number. */
+static bool cui__jnumber(cui__jparse *p) {
+    if (p->s[p->i] == '-') p->i++;
+    if (!cui__jdigit(p)) return cui__jfail(p, "expected an integer digit");
+    if (p->s[p->i] == '0') {
+        p->i++;
+        if (cui__jdigit(p)) return cui__jfail(p, "leading zero in number");
+    } else {
+        do { p->i++; } while (cui__jdigit(p));
+    }
+    if (p->i < p->n && p->s[p->i] == '.') {
+        p->i++;
+        if (!cui__jdigit(p)) return cui__jfail(p, "expected a fractional digit");
+        do { p->i++; } while (cui__jdigit(p));
+    }
+    if (p->i < p->n && (p->s[p->i] == 'e' || p->s[p->i] == 'E')) {
+        p->i++;
+        if (p->i < p->n && (p->s[p->i] == '+' || p->s[p->i] == '-')) p->i++;
+        if (!cui__jdigit(p)) return cui__jfail(p, "expected an exponent digit");
+        do { p->i++; } while (cui__jdigit(p));
+    }
     return true;
 }
 
@@ -342,6 +443,7 @@ static int cui__jnew(cui__jparse *p, int parent, int depth, int key_start, int k
     return p->count++;
 }
 
+/** Parse one JSON value and attach its children and original token ranges. */
 static int cui__jvalue(cui__jparse *p, int parent, int depth, int key_start, int key_len) {
     if (depth > 64) { cui__jfail(p, "nested too deeply"); return -1; }
     cui__jws(p);
@@ -387,9 +489,7 @@ static int cui__jvalue(cui__jparse *p, int parent, int depth, int key_start, int
         return me;
     }
     if (c == '-' || (c >= '0' && c <= '9')) {
-        p->i++;
-        while (p->i < p->n && ((p->s[p->i] >= '0' && p->s[p->i] <= '9') || p->s[p->i] == '.' || p->s[p->i] == 'e' || p->s[p->i] == 'E' ||
-                               p->s[p->i] == '+' || p->s[p->i] == '-')) p->i++;
+        if (!cui__jnumber(p)) return -1;
         p->nodes[me].type = JV_NUM;
     } else if (!strncmp(p->s + p->i, "true", 4) || !strncmp(p->s + p->i, "null", 4)) {
         p->nodes[me].type = p->s[p->i] == 't' ? JV_BOOL : JV_NULL;
@@ -414,8 +514,7 @@ static void cui__json_rows(cui_ctx *ui, cui_id id, cui__jparse *p, cui__json_sta
     cui_id rid = cui__hash(&node, sizeof node, id);
     cui_interact r = cui__interact(ui, rid, 0);
     if (r.clicked && container && node < 4096) { st->collapsed[node >> 3] ^= (uint8_t)(1 << (node & 7)); collapsed = !collapsed; }
-    float *hv = cui_state(ui, rid, sizeof(float));
-    cui__tween(ui, hv, (r.hovered && container) ? 1.0f : 0.0f, CUI__T_HIGHLIGHT);
+    float hv_v = cui__hover_fade(ui, rid, (r.hovered && container), CUI__T_HIGHLIGHT), *hv = &hv_v;
     float fs = cui__fs(ui, 13);
     int row = cui__node_new(ui, rid);
     cui_node *rn = &ui->nodes[row];
@@ -463,7 +562,17 @@ static void cui__json_rows(cui_ctx *ui, cui_id id, cui__jparse *p, cui__json_sta
     }
 }
 
+static bool cui__json_view_ex_body(cui_ctx *ui, const char *id_str, const char *json, const cui_json_opts *o);
+
+/* left to right in any interface: see cui__keep_ltr */
 bool cui_json_view_ex(cui_ctx *ui, const char *id_str, const char *json, const cui_json_opts *o) {
+    int first = ui->node_count;
+    bool r = cui__json_view_ex_body(ui, id_str, json, o);
+    cui__keep_ltr(ui, first);
+    return r;
+}
+
+static bool cui__json_view_ex_body(cui_ctx *ui, const char *id_str, const char *json, const cui_json_opts *o) {
     cui_json_opts d;
     memset(&d, 0, sizeof d);
     if (!o) o = &d;

@@ -29,6 +29,92 @@ Every container accepts the same options (`cui_box` struct):
 | `opacity` | 0 to 1 |
 | `id` | A stable name, needed for scroll state and for `cui_get_rect` |
 
+## Reading direction
+
+Set `.direction = CUI_DIRECTION_RTL` in `cui_ctx_desc` for a Persian interface.
+Containers (`cui_box`, `cui_row`, `cui_column`) and `cui_text` accept the same named
+option. Zero (`CUI_DIRECTION_INHERIT`) inherits; the context defaults to LTR.
+`CUI_DIRECTION_LTR` overrides an RTL parent. With `CUI_TEXT_SHAPING=ON`,
+`CUI_DIRECTION_AUTO` finds the first
+strong Unicode character in descendant text, skipping explicitly directed
+subtrees and icon glyphs. Digits and punctuation are not strong. With no strong
+character it inherits. With shaping OFF, `AUTO` resolves to LTR, including inside
+an RTL parent. A row's subtitle inherits the row's result too:
+
+```c
+cui_row(ui, .direction = CUI_DIRECTION_AUTO, .width = CUI_FILL) {
+    cui_column(ui, .width = CUI_FILL) {
+        cui_text(ui, "سلام دنیا");
+        cui_secondary(ui, "Ready for review");
+    }
+    cui_button(ui, "Open");
+}
+```
+
+RTL mirrors flow children within each container: rows, wrapped rows, columns,
+grids, and stacks. Start/end alignment and horizontal padding follow direction;
+vertical positioning is unchanged. Absolute offsets remain physical coordinates
+(the segmented indicator already follows the selected child's physical bounds).
+Pointer hit rectangles use the final positions. Horizontal overflow stays
+reachable in RTL: scrolling moves the content toward the right from its start.
+Floating layers inherit their opening container's resolved direction.
+
+Text defaults to `CUI_TEXT_START`; `CUI_TEXT_END` follows direction too.
+`CUI_TEXT_LEFT` and `CUI_TEXT_RIGHT` are physical.
+Explicit `CUI_TEXT_LEFT` keeps the same row centering as default text.
+Horizontal chevrons, double chevrons and horizontal arrows in icon nodes swap
+glyphs; checks and non-directional symbols do not. Raw `cui_draw_*` calls retain
+physical coordinates.
+
+Component coverage:
+
+- Mirrors: layout containers and directional icon nodes as described above,
+  switch thumbs, progress fills, and empty input placeholders. Placeholders align
+  at the start and use static shaping with their container's direction when enabled.
+- Mirrors because they are built from layout boxes: lists, tables, the data grid,
+  kanban, tabs, the stepper, the file browser, chat bubbles, the agent plan and
+  most cards and forms.
+- Keeps left to right on purpose: code (code block, code editor, JSON viewer, diff
+  viewer, terminal, hex viewer, log view), numbers and times (rolling counter,
+  one-time code, countdown, time dial), key combinations (keycaps, shortcut
+  recorder), and the week calendar and gantt, whose grids are drawn by hand under
+  a header of layout boxes. A component that keeps LTR still shapes its Persian or
+  Arabic text correctly; give it an explicit direction to change it.
+- Sliders and range sliders fill from the right, follow the pointer from the right
+  and swap the arrow keys; radio cards swap the arrow keys too.
+- Does not mirror yet: filled text fields (typed text and the caret stay left to
+  right), and other custom-drawn components such as charts, gauges, the mixer
+  controls and the node editor. They draw the same in both directions.
+
+Editing, cursor navigation and IME are unchanged.
+
+With `CUI_TEXT_SHAPING=ON`, the resolved container direction sets the paragraph
+base, including English-first mixed text in a forced RTL container. Direct drawing
+uses the context direction; AUTO/INHERIT use first-strong, default LTR. Shaped
+wrapping preserves paragraph levels; see [integration](integration.md).
+Auto classification reuses CUI bidi's Unicode 17.0.0 data when shaping is enabled;
+the OFF build includes no Unicode direction table.
+
+**Compatibility:** the new `direction` fields change the sizes of `cui_ctx_desc`,
+`cui_box` and `cui_text_opts`. Shared-library users must rebuild the library and
+their applications against the updated header. Stored numeric `cui_text_align`
+values change meaning: 0 now means `CUI_TEXT_START`, and `CUI_TEXT_LEFT` is now 3.
+Use the named constants and update any saved numeric alignments.
+
+`cui_rtl_layout` checks every node rectangle and clicks six distinct RTL buttons.
+It also checks physical LEFT row alignment, horizontal overflow in both directions,
+popover direction inheritance and placeholder independence from context direction.
+With optional `FONT.ttf OUT_PREFIX` arguments it also renders the two probe
+screens. `CUI_GALLERY_RTL=1 cui_screenshots OUT_DIR PAGE 1` renders gallery pages
+in RTL; it does not imply all custom-painted components support RTL.
+
+The fixture is rendered by `cui_rtl_layout FONT.ttf OUT_PREFIX [dark]`:
+
+| | Before (LTR) | After (RTL) |
+|---|---|---|
+| Light | ![LTR](images/rtl/layout-before-light.png) | ![RTL](images/rtl/layout-after-light.png) |
+| Dark | ![LTR](images/rtl/layout-before-dark.png) | ![RTL](images/rtl/layout-after-dark.png) |
+
 ## Sizes
 
 | Size | Meaning |
@@ -152,7 +238,28 @@ cui_scroll(ui, .id = "messages", .gap = 8) {
 }
 ```
 
-A scroll area fills the remaining height of its parent by default, scrolls smoothly with the wheel or trackpad, and shows a thin scrollbar while scrolling or when hovered near the edge. The thumb can be dragged. Set `.horizontal = true` to scroll both ways. Jump with `cui_scroll_to(ui, "messages", 0)`.
+A scroll area fills the remaining height of its parent by default, scrolls smoothly with the wheel or trackpad, and shows a thin scrollbar while scrolling or when hovered near the edge. The thumb can be dragged. Set `.horizontal = true` to scroll both ways. A vertical-only area leaves horizontal wheel input available to its children. Jump with `cui_scroll_to(ui, "messages", 0)`.
+
+For keyboard selection in a list whose rows differ in height, `cui_scroll_reveal(ui, "messages", row)` keeps the selected row in view with the least movement. It compares the row's and the area's rectangles from the latest layout: when the row is wholly in view nothing moves, otherwise the list scrolls just enough to show the edge that was cut off, and a row taller than the area gets its top at the top. Before the first layout, when neither rectangle is known yet, it does nothing. Call it on the frame the selection changes, inside or before the area, from the id scope the area was named in (as with `cui_scroll_to`):
+
+```c
+static int sel;
+bool moved = false;
+if (cui_key_pressed(ui, CUI_KEY_DOWN) && sel < count - 1) { sel++; moved = true; }
+if (cui_key_pressed(ui, CUI_KEY_UP) && sel > 0) { sel--; moved = true; }
+cui_scroll(ui, .id = "messages", .gap = 8) {
+    for (int i = 0; i < count; i++) {
+        cui_push_id_int(ui, i);
+        cui_id row = cui_box_begin(ui, &(cui_box){ .id = "row", .width = CUI_FILL });
+        message_row(ui, i, i == sel);   /* any height: wrapped text, a heading */
+        cui_box_end(ui);
+        cui_pop_id(ui);
+        if (moved && i == sel) cui_scroll_reveal(ui, "messages", row);
+    }
+}
+```
+
+Over a wheel picker or ruler, vertical wheel input changes its value while it has room to move in that direction. At its limit the surrounding scroll area can receive the wheel.
 
 With `.fade_edges = true` the content fades out at an edge that has more to scroll, instead of being cut off. It works sideways too for `.horizontal` areas. The fade takes the color of the nearest opaque box around the scroll area (the page background if there is none); set `.fade_color` to override it. Source cards and the kanban board fade their overflow the same way.
 
@@ -176,7 +283,7 @@ cui_split(ui, "main", &ratio, .min_first = 220, .min_second = 360) {
 }
 ```
 
-The divider highlights on hover and can be dragged. Use `.vertical = true` to split top and bottom.
+The divider highlights on hover and can be dragged. Use `.vertical = true` to split top and bottom. When the pane minimums cannot both fit, they share the space in proportion to their requested sizes.
 
 ## Reading layout results
 

@@ -116,6 +116,21 @@ static void scene_calendar(cui_ctx *ui, int f) {
         cui_card(ui, .pad = 16) { cui_calendar(ui, "cal", &d_date); }
     }
 }
+/* the months of the year, after a click on the calendar's title */
+static void scene_calendar_months(cui_ctx *ui, int f) {
+    static cui_date d = { 2026, 11, 14 };
+    if (f < 0) {
+        f = -f - 1;
+        if (f == 3) cui_input_mouse_move(ui, 80, 59);
+        if (f == 4) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, true);
+        if (f == 5) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, false);
+        if (f == 6) cui_input_mouse_move(ui, 300, 340);
+        return;
+    }
+    cui_column(ui, .width = CUI_FILL, .height = CUI_FILL, .bg = CUI_COLOR_BACKGROUND, .pad = frame_pad(ui), .align = CUI_ALIGN_START) {
+        cui_card(ui, .pad = 16) { cui_calendar(ui, "cal", &d); }
+    }
+}
 SCENE(tabs) {
     const char *t[] = { "Overview", "Analytics", "Reports", "Settings" };
     cui_column(ui, UPTO(520), .gap = 20) {
@@ -202,8 +217,121 @@ SCENE(feedback) {
     cui_column(ui, .gap = 18, UPTO(460)) {
         cui_progress(ui, 0.68f, .label = "Uploading", .show_value = true);
         cui_meter(ui, "Storage", 18.4f, 20, "GB");
-        cui_row(ui, .gap = 14) { cui_spinner(ui, 18); cui_spinner(ui, 24); cui_skeleton(ui, CUI_PX(180), 12); }
+        cui_row(ui, .gap = 14, .wrap = true, .align = CUI_ALIGN_CENTER) { cui_spinner(ui, 18); cui_spinner(ui, 24); cui_skeleton(ui, CUI_PX(180), 12); }
     }
+}
+SCENE(dither_progress) {
+    cui_column(ui, .gap = 22, UPTO(560)) {
+        cui_progress(ui, 0.62f, .label = "Exporting clip.mp4", .show_value = true, .dither = true);
+        cui_progress(ui, 0, .label = "Syncing library", .indeterminate = true, .dither = true);
+    }
+}
+/* every dither spinner style in a tile with what it is for, then the inline sizes */
+typedef struct { const char *name, *use; cui_spinner_style style; float size; } ds_tile;
+static void ds_tiles(cui_ctx *ui, const ds_tile *t, int n) {
+    cui_box(ui, .dir = CUI_GRID, .columns = 3, .min_column_width = 200, .gap = 12, UPTO(740)) {
+        for (int k = 0; k < n; k++)
+            cui_column(ui, .width = CUI_FILL, .pad = 14, .gap = 6, .align = CUI_ALIGN_CENTER, .radius = 14, .border = 1, .bg = CUI_COLOR_BACKGROUND) {
+                cui_column(ui, .height = CUI_PX(72), .justify = CUI_JUSTIFY_CENTER) { cui_spinner(ui, t[k].size, .style = t[k].style); }
+                cui_text(ui, t[k].name, .font = CUI_FONT_MEDIUM, .size = 13);
+                cui_text(ui, t[k].use, .size = 12, .color = CUI_COLOR_TEXT_MUTED, .align = CUI_TEXT_CENTER, .width = CUI_FILL);
+            }
+    }
+}
+static void ds_inline(cui_ctx *ui) {
+    cui_row(ui, .gap = 14, .align = CUI_ALIGN_CENTER, .justify = CUI_JUSTIFY_CENTER, .wrap = true, UPTO(740)) {
+        cui_row(ui, .gap = 8, .align = CUI_ALIGN_CENTER, .pad_x = 14, .pad_y = 8, .radius = 10, .bg = CUI_COLOR_FOREGROUND) {
+            cui_spinner(ui, 14, .style = CUI_SPINNER_COMET, .color = CUI_COLOR_BACKGROUND);
+            cui_text(ui, "Saving\xe2\x80\xa6", .font = CUI_FONT_MEDIUM, .size = 13, .color = CUI_COLOR_BACKGROUND);
+        }
+        cui_row(ui, .gap = 8, .align = CUI_ALIGN_CENTER, .pad_x = 11, .pad_y = 6, .radius = 999, .border = 1, .bg = CUI_COLOR_SURFACE) {
+            cui_spinner(ui, 14, .style = CUI_SPINNER_ORBIT);
+            cui_text(ui, "Syncing 24 files", .size = 12.5f, .color = CUI_COLOR_TEXT_SECONDARY);
+        }
+        cui_row(ui, .gap = 8, .align = CUI_ALIGN_CENTER, .pad_x = 11, .pad_y = 6, .radius = 999, .border = 1, .bg = CUI_COLOR_SURFACE) {
+            cui_spinner(ui, 14, .style = CUI_SPINNER_RIPPLE);
+            cui_text(ui, "Connecting", .size = 12.5f, .color = CUI_COLOR_TEXT_SECONDARY);
+        }
+    }
+}
+SCENE(dither_spinners) {
+    static const ds_tile t[] = {
+        { "Comet ring", "A head with a tail that thins out dot by dot.", CUI_SPINNER_COMET, 56 },
+        { "Dot matrix", "Busy states in dense layouts; a wave runs through a 5\xc3\x97" "5 grid.", CUI_SPINNER_DOT_MATRIX, 56 },
+        { "Fill and drain", "Steps in a job: fills from the bottom, then dissolves away.", CUI_SPINNER_FILL_DRAIN, 52 },
+        { "Radar sweep", "Searching or scanning; found points light up as it passes.", CUI_SPINNER_RADAR, 64 },
+        { "Ripple", "Connecting, pairing or waiting for the other side.", CUI_SPINNER_RIPPLE, 64 },
+        { "Transfer", "Chevrons stream up for sending, down for receiving.", CUI_SPINNER_TRANSFER, 64 },
+        { "Orbit", "Syncing; two dots circle and leave trails that dissolve.", CUI_SPINNER_ORBIT, 60 },
+        { "Bouncing dots", "Typing and chat waits; each dot leaves a short trail.", CUI_SPINNER_BOUNCE, 56 },
+        { "Document scan", "Indexing or importing: a scan line reads the page.", CUI_SPINNER_SCAN, 64 },
+        { "Pulse", "Recording or live: a soft disc breathes in density.", CUI_SPINNER_PULSE, 56 },
+        { "Spiral", "A calm indefinite wait for long background work.", CUI_SPINNER_SPIRAL, 64 },
+        { "Plasma", "Generating images or audio: slow moving noise in a tile.", CUI_SPINNER_PLASMA, 56 },
+    };
+    ds_tiles(ui, t, (int)(sizeof t / sizeof t[0]));
+    ds_inline(ui);
+}
+/* the status spinner while busy and a moment after each result, large and inline */
+SCENE(status_spinner) {
+    static const cui_status st[3] = { CUI_STATUS_BUSY, CUI_STATUS_SUCCESS, CUI_STATUS_ERROR };
+    static const char *names[3] = { "Uploading", "Uploaded", "Upload failed" };
+    cui_row(ui, .gap = 48, .align = CUI_ALIGN_END, .justify = CUI_JUSTIFY_CENTER, .wrap = true, UPTO(560)) {
+        for (int k = 0; k < 3; k++) {
+            cui_push_id_int(ui, k);
+            cui_column(ui, .gap = 12, .align = CUI_ALIGN_CENTER) {
+                cui_status_spinner(ui, "big", st[k], .size = 56);
+                cui_row(ui, .gap = 8, .align = CUI_ALIGN_CENTER) {
+                    cui_status_spinner(ui, "small", st[k], .size = 16);
+                    cui_text(ui, names[k], .size = 13, .color = CUI_COLOR_TEXT_SECONDARY);
+                }
+            }
+            cui_pop_id(ui);
+        }
+    }
+}
+/* placeholders for a message and a card, drawn in dots under one passing band */
+SCENE(dither_skeleton) {
+    cui_row(ui, .gap = 20, .wrap = true, .align = CUI_ALIGN_START, UPTO(640)) {
+        cui_column(ui, .width = CUI_FILL, .min_width = 240, .pad = 16, .radius = 14, .border = 1) {
+            cui_skeleton_group(ui, .dither = true, .gap = 12) {
+                cui_row(ui, .gap = 12, .align = CUI_ALIGN_CENTER, .width = CUI_FILL) {
+                    cui_skeleton(ui, CUI_PX(32), 32);
+                    cui_column(ui, .gap = 8, .width = CUI_FILL) { cui_skeleton(ui, CUI_PCT(60), 8); cui_skeleton(ui, CUI_PCT(40), 8); }
+                }
+                cui_skeleton(ui, CUI_FILL, 8);
+                cui_skeleton(ui, CUI_PCT(80), 8);
+            }
+        }
+        cui_column(ui, .width = CUI_FILL, .min_width = 240, .pad = 16, .radius = 14, .border = 1) {
+            cui_skeleton_group(ui, .dither = true, .gap = 10) {
+                cui_skeleton(ui, CUI_FILL, 72);
+                cui_skeleton(ui, CUI_PCT(70), 10);
+                cui_skeleton(ui, CUI_PCT(45), 10);
+            }
+        }
+    }
+}
+static cui_id pm_bar;   /* the first meter's bar, for the pointer */
+static void pm_meter(cui_ctx *ui, const char *id, bool gray) {
+    static const cui_meter_part parts[] = { { "Photos", 81 }, { "Video", 58 }, { "Apps", 41 }, { "Docs", 32 } };
+    cui_pattern_meter(ui, id, parts, 4, .total = 256, .label = "Storage", .unit = "GB", .grayscale = gray);
+}
+SCENE(pattern_meter) {
+    cui_column(ui, .gap = 28, UPTO(600)) {
+        pm_meter(ui, "storage", false);
+        pm_bar = cui_last_id(ui);
+        pm_meter(ui, "storage-gray", true);
+    }
+}
+/* the pointer on the second part of the first meter */
+static void scene_pattern_meter_hover(cui_ctx *ui, int f) {
+    if (f < 0) {
+        cui_rect r = cui_get_rect(ui, pm_bar);
+        if (-f - 1 == 4) cui_input_mouse_move(ui, r.x + r.w * 0.42f, r.y + r.h * 0.5f);
+        return;
+    }
+    frame_wrap(ui, body_pattern_meter);
 }
 SCENE(badges) {
     cui_column(ui, .gap = 16) {
@@ -314,7 +442,29 @@ SCENE(line_chart) {
     cui_series s[2] = { { "Subscriptions", a, 12, { 0 } }, { "Cloud spend", b, 12, { 0 } } };
     cui_card(ui, UPTO(680)) { cui_line_chart(ui, "l", s, 2, .labels = m, .label_count = 12, .area = true, .smooth = true, .height = 200, .format = "$%.0fk"); }
 }
-SCENE(bar_chart) {
+/* hovers a point inside the rect an id had last frame, at fractions of its size */
+static void hover_id(cui_ctx *ui, cui_id id, int f, int at, float fx, float fy) {
+    cui_rect r = cui_get_rect(ui, id);
+    if (f == at && r.w > 0) cui_input_mouse_move(ui, r.x + r.w * fx, r.y + r.h * fy);
+}
+static void body_dither_area(cui_ctx *ui) {
+    static const float api[] = { 22, 19, 17, 21, 30, 38, 41, 37, 34, 39, 33, 26 }, web[] = { 18, 15, 13, 16, 24, 33, 36, 40, 38, 42, 35, 28 };
+    static const char *h[] = { "00:00", "02:00", "04:00", "06:00", "08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00" };
+    cui_series s[2] = { { "API", api, 12, CUI_COLOR_SERIES(3) }, { "Web", web, 12, CUI_COLOR_SERIES(0) } };
+    cui_card(ui, UPTO(680)) { cui_line_chart(ui, "area", s, 2, .labels = h, .label_count = 12, .dither = true, .stacked = true, .smooth = true, .height = 210, .format = "%.0fk"); }
+}
+/* the pointer over the afternoon, for the crosshair and the tooltip */
+static void scene_dither_area(cui_ctx *ui, int f) {
+    if (f < 0) { hover_id(ui, cui_make_id(ui, "area") ^ 0x9107u, -f - 1, 30, 0.66f, 0.5f); return; }
+    frame_wrap(ui, body_dither_area);
+}
+static void body_bar_chart(cui_ctx *ui);
+static void scene_bar_chart(cui_ctx *ui, int f) {
+    /* April's column, to show the hover band and its value chip */
+    if (f < 0) { hover_id(ui, cui_make_id(ui, "b") ^ 0x9107u, -f - 1, 40, 0.56f, 0.7f); return; }
+    frame_wrap(ui, body_bar_chart);
+}
+static void body_bar_chart(cui_ctx *ui) {
     static const float a[] = { 42, 51, 38, 64, 58, 71 }, b[] = { 28, 33, 30, 41, 46, 49 };
     static const char *m[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun" };
     cui_series s[2] = { { "Desktop", a, 6, { 0 } }, { "Mobile", b, 6, { 0 } } };
@@ -342,8 +492,9 @@ static void scene_palette(cui_ctx *ui, int f) {
 static void scene_icons(cui_ctx *ui, int f) {
     if (f < 0) return;
     int n = (int)(sizeof icon_list / sizeof icon_list[0]);
-    cui_column(ui, .width = CUI_FILL, .height = CUI_FILL, .bg = CUI_COLOR_BACKGROUND, .pad = 24) {
-        cui_box(ui, .dir = CUI_GRID, .columns = 6, .min_column_width = 140, .gap = 4) {
+    bool narrow = cui_viewport_size(ui).x < 360;   /* two columns on a phone */
+    cui_column(ui, .width = CUI_FILL, .height = CUI_FILL, .bg = CUI_COLOR_BACKGROUND, .pad = narrow ? 12 : 24) {
+        cui_box(ui, .dir = CUI_GRID, .columns = 6, .min_column_width = narrow ? 120 : 140, .gap = 4) {
             for (int i = 0; i < n; i++) {
                 cui_row(ui, .gap = 10, .pad = 8, .radius = 10) {
                     cui_icon(ui, icon_list[i].icon, 18, CUI_COLOR_FOREGROUND);
@@ -439,7 +590,7 @@ static void scene_morph(cui_ctx *ui, int f) {
     frame_wrap(ui, body_morph);
 }
 static void body_user_menu(cui_ctx *ui) {
-    cui_box(ui, .width = CUI_PX(270)) {
+    cui_box(ui, UPTO(270)) {
         cui_user_menu(ui, "Maya Okafor", .detail = "maya@fieldwork.studio", .status = "online", .placement = CUI_PLACE_BOTTOM_START) {
             cui_menu_item(ui, "Profile", .icon = CUI_ICON_USER, .shortcut = "Ctrl P");
             cui_menu_item(ui, "Billing", .icon = CUI_ICON_CREDIT_CARD);
@@ -500,7 +651,7 @@ SCENE(shortcut_rec) {
 static void body_multi(cui_ctx *ui) {
     static bool sel[6] = { true, false, true, false, false, true };
     static const char *items[] = { "C", "C++", "Rust", "Zig", "Go", "Swift" };
-    cui_box(ui, .width = CUI_PX(300)) { cui_multi_select(ui, "langs", items, 6, sel, .label = "Languages"); }
+    cui_box(ui, UPTO(300)) { cui_multi_select(ui, "langs", items, 6, sel, .label = "Languages"); }
 }
 static void scene_multi(cui_ctx *ui, int f) {
     if (f < 0) { click_id(ui, cui_make_id(ui, "langs"), -f - 1, 20); if (-f - 1 == 26) cui_input_mouse_move(ui, 600, 10); return; }
@@ -508,7 +659,7 @@ static void scene_multi(cui_ctx *ui, int f) {
 }
 static void body_range(cui_ctx *ui) {
     static cui_date_range r = { { 2026, 11, 3 }, { 2026, 11, 14 } };
-    cui_date_range_picker(ui, "range", &r, .width = CUI_PX(300));
+    cui_box(ui, UPTO(300)) { cui_date_range_picker(ui, "range", &r, .width = CUI_FILL); }
 }
 static void scene_range(cui_ctx *ui, int f) {
     if (f < 0) { click_id(ui, cui_make_id(ui, "range"), -f - 1, 20); if (-f - 1 == 26) cui_input_mouse_move(ui, 10, 10); return; }
@@ -533,10 +684,11 @@ SCENE(wheels) {
     for (int k = 0; k < 31; k++) { snprintf(dbuf[k], sizeof dbuf[k], "%d", k + 1); days[k] = dbuf[k]; }
     for (int k = 0; k < 12; k++) { months[k] = mn[k]; snprintf(ybuf[k], sizeof ybuf[k], "%d", 2020 + k); years[k] = ybuf[k]; }
     cui_row(ui, .gap = 40, .align = CUI_ALIGN_CENTER, .wrap = true) {
-        cui_card(ui, .dir = CUI_ROW, .gap = 0, .pad = 8) {
-            cui_wheel_picker(ui, "day", days, 31, &day, .width = CUI_PX(64), .loop = true, .join_right = true);
-            cui_wheel_picker(ui, "month", months, 12, &month, .width = CUI_PX(128), .loop = true, .join_left = true, .join_right = true);
-            cui_wheel_picker(ui, "year", years, 12, &year, .width = CUI_PX(80), .join_left = true);
+        bool narrow = cui_viewport_size(ui).x < 360;
+        cui_card(ui, .pad = 8) cui_row(ui, .gap = 0) {
+            cui_wheel_picker(ui, "day", days, 31, &day, .width = CUI_PX(narrow ? 52 : 64), .loop = true, .join_right = true);
+            cui_wheel_picker(ui, "month", months, 12, &month, .width = CUI_PX(narrow ? 112 : 128), .loop = true, .join_left = true, .join_right = true);
+            cui_wheel_picker(ui, "year", years, 12, &year, .width = CUI_PX(narrow ? 68 : 80), .join_left = true);
         }
         cui_time_dial(ui, "dial", &dh, &dm, 232);
     }
@@ -549,6 +701,44 @@ SCENE(rulers) {
         cui_card(ui, .width = CUI_GROW(1), .min_width = 280, .gap = 6) {
             cui_histogram_slider(ui, "Price", bins, 24, &lo, &hi, 0, 240, .format = "$%.0f");
             cui_muted(ui, "1,204 listings in range");
+        }
+    }
+}
+/* a channel's level for the demo meters: a beat with some movement, the same on every run */
+static float mixer_level(int ch, int tick) {
+    float t = tick / 60.0f;
+    float beat = fmodf(t * 2.1f + ch * 0.37f, 1.0f);
+    float env = expf(-beat * (3.0f + ch));
+    float wob = 0.5f + 0.5f * sinf(t * (1.3f + ch * 0.7f) + ch);
+    static const float gain[] = { 0.62f, 0.45f, 0.82f, 0.95f, 0.5f };
+    return gain[ch % 5] * (0.25f + 0.75f * env) * (0.75f + 0.25f * wob);
+}
+SCENE(mixer) {
+    static float cutoff = 2400, res = 0.35f, drive = 4.5f, pan = -0.2f, faders[4] = { -6, 0, -12.5f, -3 };
+    static int tick = 0;
+    tick++;
+    static const char *names[4] = { "Vocals", "Guitar", "Bass", "Drums" };
+    static const float marks[] = { 6, 0, -6, -12, -24, -48 };
+    cui_row(ui, .gap = 24, .wrap = true, .align = CUI_ALIGN_START) {
+        cui_card(ui, .pad = 18, .gap = 16) {
+            cui_label(ui, "Filter");
+            cui_row(ui, .gap = 14, .wrap = true) {
+                cui_knob(ui, "Cutoff", &cutoff, 20, 20000, .unit = "Hz", .log_scale = true, .reset = 1000);
+                cui_knob(ui, "Resonance", &res, 0, 1, .format = "%.2f");
+                cui_knob(ui, "Drive", &drive, 0, 12, .format = "%.1f", .unit = "dB");
+                cui_knob(ui, "Pan", &pan, -1, 1, .bipolar = true, .format = "%+.2f");
+            }
+            float out[2] = { mixer_level(4, tick), mixer_level(3, tick + 7) };
+            cui_level_meter(ui, "out", out, 2, .horizontal = true, .length = 200, .segmented = true, .scale = true);
+        }
+        cui_card(ui, .pad = 18, .dir = CUI_ROW, .gap = 10, .wrap = true) {
+            for (int k = 0; k < 4; k++) {
+                cui_push_id_int(ui, k);
+                float lv[2] = { mixer_level(k, tick), mixer_level(k, tick + 3) * 0.92f };
+                cui_fader(ui, names[k], &faders[k], -48, 6, .unit = "dB", .length = 170, .ticks = k == 0 ? marks : NULL,
+                          .tick_count = k == 0 ? 6 : 0, .meter = lv, .meter_channels = 2);
+                cui_pop_id(ui);
+            }
         }
     }
 }
@@ -893,6 +1083,92 @@ static void tt_describe(void) {
     else if (n > 1) snprintf(tt_status, sizeof tt_status, "%d items selected", n);
     else snprintf(tt_status, sizeof tt_status, "Nothing selected");
 }
+/* Dragging two selected files onto a folder: the folder outlined, the dragged
+ * rows dimmed, the ghost with a count beside the pointer. */
+#define TD_N 11
+static cui_tree_node td_nodes[TD_N];
+static const struct { const char *name; int parent; const char *size, *kind; } td_files[TD_N] = {
+    { "src", -1, "", "Folder" },          { "cui_core.c", 0, "24 KB", "C source" },  { "cui_grid.c", 0, "29 KB", "C source" },
+    { "cui_treetable.c", 0, "27 KB", "C source" }, { "render", 0, "", "Folder" },  { "cui_render_sw.c", 4, "34 KB", "C source" },
+    { "cui_render_gl.c", 4, "21 KB", "C source" }, { "docs", -1, "", "Folder" },  { "architecture.md", 7, "18 KB", "Markdown" },
+    { "components.md", 7, "77 KB", "Markdown" }, { "README.md", -1, "6 KB", "Markdown" },
+};
+static int td_cursor = -1;
+static const char *td_label(void *user, int n) { (void)user; return td_files[n].name; }
+static void td_init(void) {
+    for (int k = 0; k < TD_N; k++) { td_nodes[k].parent = td_files[k].parent; td_nodes[k].first_child = td_nodes[k].next_sibling = -1; td_nodes[k].flags = 0; }
+    for (int k = TD_N - 1; k >= 0; k--) {   /* link each node in front of its later siblings */
+        int p = td_files[k].parent;
+        if (p >= 0) { td_nodes[k].next_sibling = td_nodes[p].first_child; td_nodes[p].first_child = k; }
+    }
+    td_nodes[0].next_sibling = 7; td_nodes[7].next_sibling = 10;
+    td_nodes[0].flags = td_nodes[7].flags = CUI_TREE_HAS_CHILDREN | CUI_TREE_OPEN;
+    td_nodes[4].flags = CUI_TREE_HAS_CHILDREN;
+    td_cursor = -1;
+}
+static const cui_grid_column td_cols[] = {
+    { "Name", 250, CUI_TEXT_LEFT, true, false, 0 }, { "Size", 90, CUI_TEXT_RIGHT, true, false, 1 }, { "Kind", 120, CUI_TEXT_LEFT, true, false, 2 },
+};
+static void td_rows(cui_ctx *ui) {
+    int n;
+    while ((n = cui_tree_table_row(ui)) >= 0) {
+        bool folder = td_nodes[n].flags & CUI_TREE_HAS_CHILDREN;
+        cui_tree_table_name(ui, td_files[n].name, folder ? ((td_nodes[n].flags & CUI_TREE_OPEN) ? CUI_ICON_FOLDER_OPEN : CUI_ICON_FOLDER) : CUI_ICON_FILE);
+        cui_data_grid_cell_text(ui, td_files[n].size);
+        cui_data_grid_cell_text(ui, td_files[n].kind);
+    }
+}
+static void body_tree_table_drag(cui_ctx *ui) {
+    cui_tree_table_begin(ui, "moves", td_cols, 3, td_nodes, TD_N, .height = CUI_PX(340), .cursor = &td_cursor, .guides = true,
+                         .label = td_label, .draggable = true);
+    td_rows(ui);
+    cui_tree_table_end(ui);
+}
+static void scene_tree_table_drag(cui_ctx *ui, int f) {
+    if (f >= 0) { frame_wrap(ui, body_tree_table_drag); return; }
+    int fr = -f - 1;
+    if (fr == 0) td_init();
+    cui_rect g = cui_get_rect(ui, cui_make_id(ui, "moves"));
+    if (g.w <= 0) return;
+    float x = g.x + 330;
+#define TD_ROW(i) (g.y + 40 + 32 * (i) + 16)
+    if (fr == 4) cui_input_mouse_move(ui, x, TD_ROW(1));   /* cui_core.c */
+    if (fr == 5) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, true);
+    if (fr == 6) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, false);
+    if (fr == 8) { cui_input_key(ui, CUI_KEY_NONE, false, CUI_MOD_PRIMARY); cui_input_mouse_move(ui, x, TD_ROW(2)); }   /* + cui_grid.c */
+    if (fr == 9) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, true);
+    if (fr == 10) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, false);
+    if (fr == 11) cui_input_key(ui, CUI_KEY_NONE, false, 0);
+    if (fr == 24) cui_input_mouse_move(ui, g.x + 110, TD_ROW(2));   /* grab cui_grid.c by its name */
+    if (fr == 25) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, true);
+    if (fr >= 26 && fr <= 50) cui_input_mouse_move(ui, g.x + 110 + (fr - 26) * 3.0f, TD_ROW(2) + (TD_ROW(4) + 2 - TD_ROW(2)) * (fr - 26) / 24.0f);   /* onto render */
+#undef TD_ROW
+}
+/* A right click on a file: its row selected, the menu at the pointer. */
+static void body_tree_table_menu(cui_ctx *ui) {
+    cui_tree_table_begin(ui, "menu-tree", td_cols, 3, td_nodes, TD_N, .height = CUI_PX(340), .cursor = &td_cursor, .guides = true, .label = td_label);
+    td_rows(ui);
+    cui_tree_table_end(ui);
+    int node;
+    cui_tree_table_menu(ui, "menu-tree", &node) {
+        cui_menu_item(ui, "Open", .icon = CUI_ICON_EXTERNAL_LINK);
+        cui_menu_item(ui, "Rename", .icon = CUI_ICON_PENCIL, .shortcut = "F2");
+        cui_menu_item(ui, "Copy name", .icon = CUI_ICON_COPY);
+        cui_menu_separator(ui);
+        cui_menu_item(ui, "Delete", .icon = CUI_ICON_TRASH_2, .danger = true);
+    }
+}
+static void scene_tree_table_menu(cui_ctx *ui, int f) {
+    if (f >= 0) { frame_wrap(ui, body_tree_table_menu); return; }
+    int fr = -f - 1;
+    if (fr == 0) td_init();
+    cui_rect g = cui_get_rect(ui, cui_make_id(ui, "menu-tree"));
+    if (g.w <= 0) return;
+    if (fr == 4) cui_input_mouse_move(ui, g.x + 150, g.y + 40 + 32 * 3 + 16);   /* cui_treetable.c */
+    if (fr == 5) cui_input_mouse_button(ui, CUI_MOUSE_RIGHT, true);
+    if (fr == 6) cui_input_mouse_button(ui, CUI_MOUSE_RIGHT, false);
+}
+
 SCENE(tree_table) {
     static bool init = false;
     if (!init) { tt_init(ui); tt_describe(); init = true; }
@@ -1128,6 +1404,11 @@ static void body_code_editor(cui_ctx *ui) {
             if (r.refused) cui_text(ui, "Buffer full", .size = 12.5f, .color = CUI_COLOR_DANGER);
         }
     }
+}
+/* Plain text keeps indentation visible without syntax highlighting. */
+SCENE(code_editor_text) {
+    static char text[] = "build:\n\tcc -o app main.c\n\nnotes:\n    spaces work too\n\t\ttwo tab stops\n";
+    cui_code_editor(ui, "plain-editor", text, sizeof text, .lang = "text", .read_only = true, .height = 220);
 }
 /* ---- tool panels ---- */
 SCENE(inspector) {
@@ -1575,6 +1856,28 @@ static void shot_scene(unsigned char *px, int w, int h, bool color) {
             p[2] = (unsigned char)(fminf(1, fmaxf(0, b)) * 255); p[3] = 255;
         }
 }
+SCENE(image_viewer) {
+    static cui_texture photo;
+    static cui_image_view view = { 1.6f, 1180, 330 };
+    static cui_rect crop = { 300, 120, 620, 620 };
+    bool *made = cui_state(ui, cui_make_id(ui, "iv-texture"), sizeof *made);
+    if (!*made) {
+        *made = true;
+        static unsigned char px[1600 * 1000 * 4];
+        shot_scene(px, 1600, 1000, true);
+        photo = cui_image_create(ui, 1600, 1000, px);
+    }
+    cui_row(ui, .gap = 20, .align = CUI_ALIGN_START, .width = CUI_FILL, .wrap = true) {
+        cui_column(ui, .gap = 8, .width = CUI_GROW(3), .min_width = 260) {
+            cui_label(ui, "Viewer");
+            cui_image_viewer(ui, "view", photo, 1600, 1000, &view, .height = CUI_PX(300));
+        }
+        cui_column(ui, .gap = 8, .width = CUI_GROW(2), .min_width = 240) {
+            cui_label(ui, "Cropper");
+            cui_cropper(ui, "crop", photo, 1600, 1000, &crop, .round = true, .height = CUI_PX(300));
+        }
+    }
+}
 SCENE(compare_stack) {
     static cui_texture before, after;
     static float split = 0.42f;
@@ -1662,12 +1965,13 @@ static void body_gantt(cui_ctx *ui);
 static void scene_gantt(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_gantt); }
 static void body_gantt(cui_ctx *ui) {
     static cui_gantt_task tasks[] = {
-        { "Research", "Maya Okafor", 0, 5, 1, CUI_TONE_TEAL, -1, false },
-        { "Wireframes", "Aiko Tanaka", 4, 10, 1, CUI_TONE_TEAL, 0, false },
-        { "Design system", "Rosa Delgado", 8, 16, 0.7f, CUI_TONE_TEAL, 1, false },
-        { "Core engine", "Jonas Berg", 6, 19, 0.55f, CUI_TONE_INFO, 0, false },
-        { "Beta", NULL, 21, 21, 0, CUI_TONE_WARNING, 3, true },
-        { "Launch", "Priya Nair", 22, 27, 0, CUI_TONE_SUCCESS, 4, false },
+        /* no tones: the bars take their state's color (done, active, planned) from progress and today */
+        { "Research", "Maya Okafor", 0, 5, 1, 0, -1, false },
+        { "Wireframes", "Aiko Tanaka", 4, 10, 1, 0, 0, false },
+        { "Design system", "Rosa Delgado", 8, 16, 0.7f, 0, 1, false },
+        { "Core engine", "Jonas Berg", 6, 19, 0.55f, 0, 0, false },
+        { "Beta", NULL, 21, 21, 0, 0, 3, true },
+        { "Launch", "Priya Nair", 22, 27, 0, 0, 4, false },
     };
     cui_date org = { 2026, 10, 26 };
     cui_gantt(ui, "plan", tasks, 6, org, 27, .day_width = 26.3f, .today = 10);   /* the range fits the frame: no date cut at the edge */
@@ -1921,7 +2225,13 @@ static void viz_data(void) {
     }
     done = true;
 }
-SCENE(heatmap) {
+static void body_heatmap(cui_ctx *ui);
+static void scene_heatmap(cui_ctx *ui, int f) {
+    /* Wednesday at 14h, to show the ring, the tooltip and the lit labels */
+    if (f < 0) { cui_rect r = cui_get_rect(ui, cui_make_id(ui, "traffic")); if (-f - 1 == 40 && r.w > 0) cui_input_mouse_move(ui, r.x + 40 + 14.5f * 33, r.y + 2.5f * 33); return; }
+    frame_wrap(ui, body_heatmap);
+}
+static void body_heatmap(cui_ctx *ui) {
     viz_data();
     static const char *wd[] = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
     static const char *hours[24] = { "0h", NULL, NULL, "3h", NULL, NULL, "6h", NULL, NULL, "9h", NULL, NULL, "12h", NULL, NULL, "15h", NULL, NULL, "18h", NULL, NULL, "21h", NULL, NULL };
@@ -1932,7 +2242,17 @@ SCENE(calendar_heatmap) {
     cui_date start = { 2025, 11, 6 };
     cui_calendar_heatmap(ui, "year", start, viz_days, 364, .unit = "contributions");
 }
-SCENE(treemap_radar) {
+static void body_treemap_radar(cui_ctx *ui);
+static void scene_treemap_radar(cui_ctx *ui, int f) {
+    /* the 1.1 point on the Size axis, to show the radar's value chip */
+    if (f < 0) {
+        cui_rect r = cui_get_rect(ui, cui_make_id(ui, "radar"));
+        if (-f - 1 == 40 && r.w > 0) cui_input_mouse_move(ui, r.x + r.w * 0.5f + 0.866f * 85, r.y + 26 + 100 - 0.5f * 85);
+        return;
+    }
+    frame_wrap(ui, body_treemap_radar);
+}
+static void body_treemap_radar(cui_ctx *ui) {
     static const cui_viz_item mods[] = {
         { "Layout", 55 }, { "Text", 42 }, { "Draw", 35 }, { "Controls", 31 }, { "Charts", 23 },
         { "Overlays", 19 }, { "Platform", 16 }, { "Theme", 9 }, { "Icons", 7 }, { "Grid", 6 },
@@ -1940,7 +2260,8 @@ SCENE(treemap_radar) {
     static const float a[] = { 82, 64, 90, 58, 75, 88 }, b[] = { 70, 85, 72, 80, 60, 79 };
     static const char *axes[] = { "Speed", "Size", "Polish", "Docs", "Platforms", "Tests" };
     cui_row(ui, .gap = 28, .align = CUI_ALIGN_CENTER, .width = CUI_FILL, .wrap = true) {
-        cui_box(ui, .width = CUI_GROW(1), .min_width = 300) { cui_treemap(ui, "bundle", mods, 10, .height = 290, .format = "%.0f KB"); }
+        static int picked = 2;   /* "Draw", to show the selected tile */
+        cui_box(ui, .width = CUI_GROW(1), .min_width = 300) { cui_treemap(ui, "bundle", mods, 10, .height = 290, .format = "%.0f KB", .selected = &picked); }
         cui_series rs[] = { { "1.0", a, 6, { 0 } }, { "1.1", b, 6, { 0 } } };
         cui_column(ui, .gap = 2, .align = CUI_ALIGN_CENTER) {
             cui_label(ui, "Review scores by release");
@@ -1960,13 +2281,220 @@ SCENE(funnel_split) {
         }
     }
 }
-SCENE(sankey) {
+static const cui_month_event month_events[] = {
+    { "Design sprint", { 2026, 11, 2 }, { 2026, 11, 4 }, 0, true, CUI_TONE_VIOLET },
+    { "Standup", { 2026, 11, 2 }, { 0 }, 9.5f, false, CUI_TONE_INFO },
+    { "1:1 with Jonas", { 2026, 11, 3 }, { 0 }, 14, false, CUI_TONE_ROSE },
+    { "Release 1.2", { 2026, 11, 6 }, { 0 }, 0, true, CUI_TONE_SUCCESS },
+    { "Standup", { 2026, 11, 9 }, { 0 }, 9.5f, false, CUI_TONE_INFO },
+    { "Customer call", { 2026, 11, 10 }, { 0 }, 11, false, CUI_TONE_DANGER },
+    { "Lunch with Maya", { 2026, 11, 10 }, { 0 }, 12.5f, false, CUI_TONE_TEAL },
+    { "Review: docking", { 2026, 11, 10 }, { 0 }, 15, false, CUI_TONE_VIOLET },
+    { "Planning", { 2026, 11, 10 }, { 0 }, 16.5f, false, CUI_TONE_WARNING },
+    { "Offsite, Lisbon", { 2026, 11, 12 }, { 2026, 11, 14 }, 0, true, CUI_TONE_WARNING },
+    { "Standup", { 2026, 11, 16 }, { 0 }, 9.5f, false, CUI_TONE_INFO },
+    { "Accessibility audit", { 2026, 11, 17 }, { 2026, 11, 20 }, 0, true, CUI_TONE_TEAL },
+    { "Demo day", { 2026, 11, 20 }, { 0 }, 16, false, CUI_TONE_VIOLET },
+    { "Standup", { 2026, 11, 23 }, { 0 }, 9.5f, false, CUI_TONE_INFO },
+    { "Holiday", { 2026, 11, 26 }, { 2026, 11, 27 }, 0, true, CUI_TONE_SUCCESS },
+    { "Board meeting", { 2026, 11, 30 }, { 0 }, 10, false, CUI_TONE_DANGER },
+};
+SCENE(month_calendar) {
+    static cui_date month = { 2026, 11, 1 }, sel = { 2026, 11, 10 };
+    cui_box(ui, UPTO(880)) {
+        cui_month_calendar(ui, "month", &month, month_events, (int)(sizeof month_events / sizeof month_events[0]), .selected = &sel,
+                           .today = (cui_date){ 2026, 11, 8 }, .cell_height = 96);
+    }
+}
+static int g_tour_step = 1;
+static void body_tour(cui_ctx *ui) {
+    static cui_tour_step steps[4] = {
+        { 0, "Welcome to Fieldnotes", "A quick look at the three things you will use every day.", 0 },
+        { 0, "Export anywhere", "Send a report to PDF, Markdown or your team's drive. Shift+Export repeats the last one.", CUI_PLACE_BOTTOM_END },
+        { 0, "Share with your team", "People you invite can comment without an account.", CUI_PLACE_BOTTOM_END },
+        { 0, "Search everything", "Ctrl K finds notes, people and commands.", CUI_PLACE_BOTTOM_START },
+    };
+    cui_card(ui, UPTO(760), .pad = 1, .gap = 0) {
+        cui_row(ui, .gap = 8, .align = CUI_ALIGN_CENTER, .width = CUI_FILL, .pad = 12, .wrap = true) {
+            cui_search(ui, "q", (char[32]){ 0 }, 32, .placeholder = "Search", .width = CUI_PX(200));
+            steps[3].target = cui_last_id(ui);
+            cui_spacer(ui);
+            cui_button(ui, "Share", .icon = CUI_ICON_USERS, .variant = CUI_BUTTON_OUTLINE);
+            steps[2].target = cui_last_id(ui);
+            cui_button(ui, "Export", .icon = CUI_ICON_DOWNLOAD, .variant = CUI_BUTTON_PRIMARY);
+            steps[1].target = cui_last_id(ui);
+        }
+        cui_separator(ui);
+        cui_column(ui, .pad = 20, .gap = 10, .width = CUI_FILL) {
+            cui_heading(ui, "Q3 field report", 3);
+            cui_text(ui, "Survey results from the coastal sites, with photos and the soil samples sent to the lab.", .color = CUI_COLOR_TEXT_SECONDARY);
+            cui_skeleton(ui, CUI_PCT(90), 10);
+            cui_skeleton(ui, CUI_PCT(75), 10);
+            cui_skeleton(ui, CUI_PCT(82), 10);
+        }
+    }
+    if (g_tour_step >= 0) cui_tour(ui, "intro", steps, 4, &g_tour_step);
+}
+static void scene_tour(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_tour); }
+/* a small made-up disk for the file browser demos, the same on every run */
+typedef struct { const char *dir, *name; bool folder; double size; int day; } demo_file;
+static const demo_file demo_files[] = {
+    { "/Users/maya", "Desktop", true, 0, 40 }, { "/Users/maya", "Documents", true, 0, 38 }, { "/Users/maya", "Downloads", true, 0, 41 },
+    { "/Users/maya", "Projects", true, 0, 42 }, { "/Users/maya", "notes.md", false, 4210, 30 },
+    { "/Users/maya/Projects", "fieldnotes", true, 0, 42 }, { "/Users/maya/Projects", "harbor-town", true, 0, 12 }, { "/Users/maya/Projects", "cui", true, 0, 44 },
+    { "/Users/maya/Projects/fieldnotes", "assets", true, 0, 39 }, { "/Users/maya/Projects/fieldnotes", "build", true, 0, 44 },
+    { "/Users/maya/Projects/fieldnotes", "src", true, 0, 44 }, { "/Users/maya/Projects/fieldnotes", "CMakeLists.txt", false, 1840, 31 },
+    { "/Users/maya/Projects/fieldnotes", "README.md", false, 6320, 36 }, { "/Users/maya/Projects/fieldnotes", "cover.png", false, 482113, 33 },
+    { "/Users/maya/Projects/fieldnotes", "field-report-q3.pdf", false, 2814400, 41 }, { "/Users/maya/Projects/fieldnotes", "samples-2.csv", false, 91000, 20 },
+    { "/Users/maya/Projects/fieldnotes", "samples-10.csv", false, 143000, 21 }, { "/Users/maya/Projects/fieldnotes", "site-photos.zip", false, 182400000, 37 },
+    { "/Users/maya/Projects/fieldnotes", "theme.mp3", false, 5400000, 10 }, { "/Users/maya/Projects/fieldnotes", "main.c", false, 12800, 44 },
+    { "/Users/maya/Projects/fieldnotes/src", "main.c", false, 12800, 44 }, { "/Users/maya/Projects/fieldnotes/src", "report.c", false, 30200, 43 },
+    { "/Users/maya/Projects/fieldnotes/assets", "logo.svg", false, 3100, 39 }, { "/Users/maya/Projects/fieldnotes/assets", "map.png", false, 991000, 39 },
+};
+static int demo_fs(void *user, const char *path, cui_file_entry *out, int cap, char *names, size_t names_cap, bool hidden) {
+    (void)user; (void)names; (void)names_cap; (void)hidden;
+    int n = 0;
+    for (size_t k = 0; k < sizeof demo_files / sizeof demo_files[0] && n < cap; k++) {
+        if (strcmp(demo_files[k].dir, path)) continue;
+        /* 2024-09-01 plus a number of days, in the afternoon */
+        out[n++] = (cui_file_entry){ demo_files[k].name, demo_files[k].folder, (uint64_t)demo_files[k].size, 1725148800 + demo_files[k].day * 86400 + 14 * 3600 + k * 600 };
+    }
+    if (!n && strncmp(path, "/Users/maya", 11)) return -1;
+    return n;
+}
+SCENE(file_browser) {
+    static char path[512] = "/Users/maya/Projects/fieldnotes";
+    static const char *const places[] = { "/Users/maya", "/Users/maya/Desktop", "/Users/maya/Documents", "/Users/maya/Projects" };
+    static bool open;
+    static char picked[512];
+    cui_box(ui, UPTO(900), .gap = 10) {
+        cui_file_browser(ui, "files", path, sizeof path, .list = demo_fs, .places = places, .place_count = 4, .height = CUI_PX(360));
+        cui_row(ui, .gap = 8, .align = CUI_ALIGN_CENTER) {
+            if (cui_button(ui, "Save as\xe2\x80\xa6", .icon = CUI_ICON_DOWNLOAD)) open = true;
+            if (picked[0]) cui_muted(ui, picked);
+        }
+        cui_file_picker(ui, "save", &open, picked, sizeof picked, .save = true, .name = "report.pdf", .start = "/Users/maya/Documents", .list = demo_fs);
+    }
+}
+static cui_terminal_buffer g_term;
+static void term_demo_fill(void) {
+    static char text[16384];
+    static cui_terminal_line lines[256];
+    cui_terminal_init(&g_term, text, sizeof text, lines, 256);
+    cui_terminal_buffer *t = &g_term;
+    cui_terminal_write(t, "\x1b[2m~/fieldnotes $ \x1b[0mcmake --build build -j8\n", -1);
+    static const char *const units[] = { "cui_core.c", "cui_layout.c", "cui_text.c", "cui_widgets.c", "cui_viz.c", "cui_month.c" };
+    for (int i = 0; i < 6; i++)
+        cui_terminal_printf(t, "[%3d%%] \x1b[32mBuilding C object\x1b[0m src/CMakeFiles/cui.dir/%s.o\n", (i + 1) * 14, units[i]);
+    cui_terminal_write(t, "\x1b[1msrc/cui_month.c:212:14: \x1b[35mwarning:\x1b[0m\x1b[1m unused variable 'span'\x1b[0m\n", -1);
+    cui_terminal_write(t, "  212 |     float span = r.w / 7;\n", -1);
+    cui_terminal_write(t, "      |           \x1b[32m^~~~\x1b[0m\n", -1);
+    cui_terminal_write(t, "[ 92%] \x1b[1;32mLinking C static library libcui.a\x1b[0m\n", -1);
+    cui_terminal_write(t, "[100%] Built target cui\n", -1);
+    cui_terminal_write(t, "\x1b[2m~/fieldnotes $ \x1b[0mctest --output-on-failure\n", -1);
+    /* a progress bar that redraws itself in place */
+    for (int k = 0; k <= 40; k += 8) {
+        char bar[64];
+        int n = 0;
+        for (int j = 0; j < 20; j++) n += snprintf(bar + n, sizeof bar - n, "%s", j < k / 2 ? "\xe2\x96\x88" : "\xe2\x96\x91");
+        cui_terminal_printf(t, "\r\x1b[36m%s\x1b[0m %2d/40 tests", bar, k);
+    }
+    cui_terminal_write(t, "\n\x1b[32m100% tests passed\x1b[0m, 0 tests failed out of 40\n", -1);
+    cui_terminal_write(t, "Total Test time (real) =   3.18 sec\n", -1);
+}
+SCENE(terminal) {
+    static bool filled;
+    if (!filled) { term_demo_fill(); filled = true; }
+    cui_box(ui, UPTO(820)) {
+        cui_terminal_result r = cui_terminal(ui, "term", &g_term, .height = 380, .prompt = "~/fieldnotes $ ");
+        if (r.command && r.command[0]) cui_terminal_printf(&g_term, "%s: command not found\n", r.command);
+    }
+}
+SCENE(emoji_picker) {
+    static char recent[256] = "\xf0\x9f\x91\x8d \xf0\x9f\x8e\x89 \xe2\x9c\x85 \xf0\x9f\x98\x82 \xf0\x9f\x9a\x80 \xf0\x9f\x91\x80 \xe2\x9d\xa4\xef\xb8\x8f \xf0\x9f\x99\x8f";
+    static int tone = 0;
+    static char note[96] = "Shipped the fix ";
+    cui_row(ui, .gap = 24, .align = CUI_ALIGN_START, .wrap = true, .width = CUI_FILL) {
+        const char *e = cui_emoji_picker(ui, "emoji", .recent = recent, .recent_cap = sizeof recent, .tone = &tone);
+        if (e && strlen(note) + strlen(e) < sizeof note) strcat(note, e);
+        cui_column(ui, .gap = 10, .width = CUI_GROW(1), .min_width = 240) {
+            cui_label(ui, "Status");
+            cui_input(ui, "note", note, sizeof note, .width = CUI_FILL);
+            cui_row(ui, .gap = 6, .align = CUI_ALIGN_CENTER) {
+                cui_emoji(ui, "\xf0\x9f\x8e\x89", 18); cui_text(ui, "3", .size = 13);
+                cui_emoji(ui, "\xf0\x9f\x91\x80", 18); cui_text(ui, "5", .size = 13);
+                cui_emoji(ui, "\xf0\x9f\x9a\x80", 18); cui_text(ui, "2", .size = 13);
+            }
+        }
+    }
+}
+SCENE(gauges) {
+    static const cui_gauge_band load[] = { { 60, CUI_TONE_SUCCESS, "Normal" }, { 85, CUI_TONE_WARNING, "Elevated" }, { 100, CUI_TONE_DANGER, "High" } };
+    cui_row(ui, .gap = 28, .align = CUI_ALIGN_CENTER, .justify = CUI_JUSTIFY_CENTER, .width = CUI_FILL, .wrap = true) {
+        cui_radial_gauge(ui, "cpu", 72, 0, 100, .unit = "%", .label = "CPU load", .bands = load, .band_count = 3);
+        cui_radial_gauge(ui, "rps", 1840, 0, 2500, .label = "Requests / s", .show_target = true, .target = 2000);
+        cui_radial_gauge(ui, "disk", 38, 0, 100, .unit = "%", .label = "Disk", .style = CUI_GAUGE_RING, .detail = "190 of 500 GB", .size = 150);
+    }
+}
+/* a price history for the candlestick demo: a seeded random walk with a trend and some volatility clusters */
+static int demo_candles(cui_candle *out, int n, const char **labels, char (*buf)[12], float *sma, int sma_n) {
+    uint32_t seed = 42;
+    float price = 182.0f;
+    static const char *mon[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    for (int i = 0; i < n; i++) {
+        float u[5];
+        for (int j = 0; j < 5; j++) { seed = seed * 1664525u + 1013904223u; u[j] = (float)(seed >> 8) / 16777216.0f; }
+        float vol = 0.012f + 0.018f * (0.5f + 0.5f * sinf(i * 0.07f));
+        float o = price, c = o * (1 + (u[0] - 0.48f) * 2 * vol);
+        float h = fmaxf(o, c) * (1 + u[1] * vol * 0.8f), l = fminf(o, c) * (1 - u[2] * vol * 0.8f);
+        out[i] = (cui_candle){ o, h, l, c, (0.6f + u[3] * 0.9f + fabsf(c - o) / o * 30) * 1.2e6f };
+        price = c;
+        int day = i % 28 + 1, m = (8 + i / 28) % 12;
+        snprintf(buf[i], 12, "%s %d", mon[m], day);
+        labels[i] = buf[i];
+    }
+    for (int i = 0; i < n; i++) {
+        if (i + 1 < sma_n) { sma[i] = NAN; continue; }
+        float s = 0;
+        for (int k = 0; k < sma_n; k++) s += out[i - k].close;
+        sma[i] = s / sma_n;
+    }
+    return n;
+}
+SCENE(candlestick) {
+    enum { N = 140 };
+    static cui_candle cs[N];
+    static const char *labels[N];
+    static char buf[N][12];
+    static float sma[N];
+    static bool init;
+    if (!init) { demo_candles(cs, N, labels, buf, sma, 20); init = true; }
+    cui_series ov = { "SMA 20", sma, N, { 0 } };
+    cui_card(ui, UPTO(820), .gap = 10, .pad = 18) {
+        cui_row(ui, .gap = 10, .align = CUI_ALIGN_CENTER, .width = CUI_FILL) {
+            cui_text(ui, "NRTH", .font = CUI_FONT_MEDIUM, .size = 15);
+            cui_text(ui, "Northwind Labs", .color = CUI_COLOR_TEXT_SECONDARY);
+            cui_spacer(ui);
+            cui_badge(ui, "Daily", .tone = CUI_TONE_NEUTRAL);
+        }
+        cui_candlestick(ui, "nrth", cs, N, .labels = labels, .overlays = &ov, .overlay_count = 1, .height = 300);
+    }
+}
+static void body_sankey(cui_ctx *ui);
+static void scene_sankey(cui_ctx *ui, int f) {
+    /* the Search to Sign up flow, to show the path it lights */
+    if (f < 0) { cui_rect r = cui_get_rect(ui, cui_make_id(ui, "flow")); if (-f - 1 == 40 && r.w > 0) cui_input_mouse_move(ui, r.x + r.w * 0.12f, r.y + 40); return; }
+    frame_wrap(ui, body_sankey);
+}
+static void body_sankey(cui_ctx *ui) {
     static const char *nodes[] = { "Search", "Social", "Referral", "Sign up", "Bounced", "Trial", "Paid", "Churned" };
     static const cui_sankey_link links[] = {
         { 0, 3, 420 }, { 1, 3, 260 }, { 2, 3, 180 }, { 0, 4, 300 }, { 1, 4, 220 },
         { 3, 5, 860 }, { 5, 6, 580 }, { 5, 7, 280 },
     };
-    cui_sankey(ui, "flow", nodes, 8, links, 8, .height = 300);
+    /* colored by meaning: neutral sources, the funnel in the first series color, paid green, lost red */
+    const cui_color colors[] = { { 0 }, { 0 }, { 0 }, CUI_COLOR_SERIES(0), CUI_COLOR_DANGER, CUI_COLOR_SERIES(0), CUI_COLOR_SUCCESS, CUI_COLOR_TEXT_MUTED };
+    cui_sankey(ui, "flow", nodes, 8, links, 8, .height = 300, .node_colors = colors);
 }
 SCENE(bar_list_rings) {
     static const cui_viz_item pages[] = { { "/docs", 4820 }, { "/", 3920 }, { "/gallery", 2410 }, { "/blog/fast-ui-in-c", 1830 }, { "/download", 1210 } };
@@ -2044,7 +2572,7 @@ SCENE(tiles) {
         cui_control_tile(ui, "Focus", &focus, .icon = CUI_ICON_MOON, .detail = "Until 6 pm");
         cui_control_tile(ui, "AirShare", &share, .icon = CUI_ICON_SHARE_2, .detail = "Contacts only");
     }
-    cui_control_tile(ui, "Dark appearance", &dark, .icon = CUI_ICON_SUN, .wide = true, .width = CUI_PX(300));
+    cui_box(ui, UPTO(300)) { cui_control_tile(ui, "Dark appearance", &dark, .icon = CUI_ICON_SUN, .wide = true, .width = CUI_FILL); }
 }
 SCENE(player) {
     static float peaks[96], progress = 0.36f;
@@ -2153,12 +2681,131 @@ SCENE(voice_orb) {
     cui_row(ui, .gap = 18, .align = CUI_ALIGN_CENTER, .justify = CUI_JUSTIFY_CENTER, .width = CUI_FILL, .wrap = true) {
         for (int k = 0; k < 4; k++) cui_column(ui, .align = CUI_ALIGN_CENTER, .gap = 6) {
             cui_push_id_int(ui, k);
-            cui_voice_orb(ui, "orb", (cui_voice_state)k, k == 1 ? 0.7f : k == 3 ? 0.5f : 0.2f, .size = 150);
+            cui_voice_orb(ui, "orb", (cui_voice_state)k, k == 1 ? 0.7f : k == 3 ? 0.5f : 0.2f, .size = cui_viewport_size(ui).x < 360 ? 112 : 150);
             cui_pop_id(ui);
             cui_text(ui, names[k], .size = 13, .color = CUI_COLOR_TEXT_SECONDARY);
         }
     }
 }
+/* ---- voice: levels as a microphone would give them, 20 a second: words with pauses
+ * between them. The scenes step with the frame clock, so the docs image is the same
+ * every time and the live site scrolls. */
+static float voice_noise(float t, float s) {
+    return (sinf(t * 1.7f + s) * 0.5f + sinf(t * 3.1f + s * 2.3f) * 0.3f + sinf(t * 7.3f + s * 0.7f) * 0.2f) * 0.5f + 0.5f;
+}
+static float voice_level(float t, float s) {
+    return (sinf(t * 2.6f + s) > -0.45f ? 1.0f : 0.06f) * (0.28f + voice_noise(t * 2.4f, s) * 0.72f);
+}
+#define VOICE_STEP 0.05f   /* seconds between levels */
+static int voice_step(cui_ctx *ui) { return (int)(cui_time(ui) / VOICE_STEP); }   /* levels measured so far */
+/* the newest n levels of a voice after `step` of them, newest last */
+static void voice_fill(float *out, int n, int step, float rate, float seed, float gain) {
+    float now = step * VOICE_STEP + 40;
+    for (int k = 0; k < n; k++) out[k] = gain * voice_level((now - (n - 1 - k) * VOICE_STEP) * rate, seed);
+}
+/* a finished clip: louder and quieter stretches and a pause */
+static void voice_clip(float *out, int n, float seed) {
+    for (int k = 0; k < n; k++)
+        out[k] = (0.2f + voice_noise(k * 0.3f, seed) * 0.8f) * (sinf(k * 0.45f + seed) > -0.7f ? 1.0f : 0.15f);
+}
+static float vw_progress = 0.45f;
+static void voice_wave_row(cui_ctx *ui, const char *label, const char *detail, bool accent) {
+    cui_row(ui, .width = CUI_FILL, .align = CUI_ALIGN_CENTER) {
+        cui_text(ui, label, .size = 12.5f, .font = CUI_FONT_MEDIUM, .color = CUI_COLOR_TEXT_SECONDARY, .width = CUI_FILL);
+        cui_text(ui, detail, .size = 12, .color = accent ? CUI_COLOR_ACCENT : CUI_COLOR_TEXT_MUTED);
+    }
+}
+SCENE(voice_wave) {
+    static float you[200], reply[200], clip[160];
+    static char rec_time[16], note_time[16];
+    voice_fill(you, 200, voice_step(ui), 1.1f, 1.7f, 0.85f);
+    voice_fill(reply, 200, voice_step(ui), 1.3f, 5.0f, 1.0f);
+    voice_clip(clip, 160, 1.3f);
+    cui_column(ui, .gap = 10, UPTO(560)) {
+        snprintf(rec_time, sizeof rec_time, "0:%02d", 7 + (int)cui_time(ui) % 50);
+        voice_wave_row(ui, "Recording you", rec_time, false);
+        cui_voice_wave(ui, "you", you, 200);
+        voice_wave_row(ui, "Reply", "Speaking", true);
+        cui_voice_wave(ui, "reply", reply, 200, .owner = CUI_VOICE_REPLY);
+        snprintf(note_time, sizeof note_time, "0:%02d / 0:12", (int)(vw_progress * 12));
+        voice_wave_row(ui, "Voice note", note_time, false);
+        cui_voice_wave(ui, "note", clip, 160, .progress = &vw_progress);
+    }
+}
+
+static char vr_draft[256] = "";
+static bool vr_recording = true;
+SCENE(voice_recorder) {
+    static float mic[240];
+    voice_fill(mic, 240, voice_step(ui), 1.1f, 1.7f, 0.85f);
+    int n = 120 + voice_step(ui) % 120;   /* the take grows from the right */
+    cui_column(ui, .gap = 14, UPTO(560)) {
+        static char idle[256] = "";
+        cui_chat_composer(ui, "idle", idle, sizeof idle, .placeholder = "Message", .mic = true);
+        int ev = cui_chat_composer(ui, "rec", vr_draft, sizeof vr_draft, .mic = true, .recording = vr_recording,
+                                   .levels = mic + 240 - n, .level_count = n, .record_seconds = n * VOICE_STEP);
+        if (ev & CUI_COMPOSER_RECORD) vr_recording = true;
+        if (ev & (CUI_COMPOSER_CANCEL | CUI_COMPOSER_VOICE)) vr_recording = false;
+    }
+}
+
+static cui_voice_note vn_notes[2] = { { NULL, 0, 4.8f, 12, 1.5f, true }, { NULL, 0, 0, 8, 1, false } };
+SCENE(voice_note) {
+    static float a[90], b[64];
+    voice_clip(a, 90, 0.4f);
+    voice_clip(b, 64, 2.9f);
+    vn_notes[0].levels = a; vn_notes[0].count = 90;
+    vn_notes[1].levels = b; vn_notes[1].count = 64;
+    cui_column(ui, .gap = 10, UPTO(560)) {
+        cui_voice_note(ui, "theirs", &vn_notes[0]);
+        cui_voice_note(ui, "mine", &vn_notes[1], .mine = true);
+    }
+}
+
+/* a spoken conversation: you ask, the assistant thinks (no sound) and answers */
+typedef struct { cui_voice_owner who; float seconds; bool thinking; const char *text; } voice_turn;
+static const voice_turn vs_script[] = {
+    { CUI_VOICE_YOU, 3.2f, false, "What's the weather like tomorrow morning?" }, { CUI_VOICE_REPLY, 1.4f, true, NULL },
+    { CUI_VOICE_REPLY, 4.2f, false, "Clear and cool, about 9 degrees at eight, warming to 15 by noon." },
+    { CUI_VOICE_YOU, 2.4f, false, "Should I bring a jacket?" }, { CUI_VOICE_REPLY, 1.1f, true, NULL },
+    { CUI_VOICE_REPLY, 3.0f, false, "A light one, yes. It's breezy until around ten." },
+};
+/* the turn at t seconds into the script (looping), and how far into it */
+static const voice_turn *vs_turn_at(float t, float *into) {
+    float total = 0;
+    for (int k = 0; k < 6; k++) total += vs_script[k].seconds;
+    t = fmodf(t, total);
+    for (int k = 0; k < 6; k++) { if (t < vs_script[k].seconds) { *into = t; return &vs_script[k]; } t -= vs_script[k].seconds; }
+    *into = 0;
+    return &vs_script[0];
+}
+static bool vs_muted = false;
+SCENE(voice_session) {
+    static float lv[220];
+    static uint8_t own[220];
+    float now = 5.9f + voice_step(ui) * VOICE_STEP;
+    int n = 0;
+    for (int k = 219; k >= 0; k--) {   /* oldest first, starting with the conversation */
+        float t = now - k * VOICE_STEP, into;
+        if (t < 0) continue;
+        const voice_turn *tu = vs_turn_at(t, &into);
+        own[n] = (uint8_t)tu->who;
+        lv[n++] = tu->thinking ? CUI_VOICE_SILENT : tu->who == CUI_VOICE_YOU ? (vs_muted ? 0 : 0.8f * voice_level(t * 1.3f, 2)) : voice_level(t * 1.4f, 5);
+    }
+    float into;
+    const voice_turn *cur = vs_turn_at(now, &into);
+    const voice_turn *said = cur->thinking ? cur - 1 : cur;
+    cui_voice_state state = cur->thinking ? CUI_VOICE_THINKING : cur->who == CUI_VOICE_REPLY ? CUI_VOICE_SPEAKING : vs_muted ? CUI_VOICE_MUTED : CUI_VOICE_LISTENING;
+    float reveal = into / cur->seconds * 1.15f;
+    int len = (int)strlen(said->text), k = cur->thinking || reveal >= 1 ? len : (int)(len * reveal);
+    static char spoken[128];
+    snprintf(spoken, sizeof spoken, "%.*s", k, said->text);
+    cui_column(ui, UPTO(600)) {
+        cui_voice_session(ui, "call", state, lv, n, .owners = own, .transcript = spoken, .upcoming = said->text + k,
+                          .speaker = said->who, .muted = &vs_muted);
+    }
+}
+
 SCENE(suggestions) {
     static const cui_prompt_suggestion sugg[] = {
         { CUI_ICON_CODE, "Explain this code", "Walk through what it does" },
@@ -2218,7 +2865,7 @@ static void mosaic_metrics(cui_ctx *ui) {
     static const float s1[] = { 268, 255, 262, 249, 251, 240, 236, 229, 231, 222 };
     static const float s2[] = { 3, 4, 3, 5, 4, 6, 5, 6, 7, 7 };
     cui_box(ui, .dir = CUI_GRID, .columns = 2, .gap = 20, .width = CUI_FILL) {
-        cui_metric(ui, "Median build, 30 days", "3m 42s", .delta = -17.6f, .delta_label = "-17.6%", .lower_is_better = true, .spark = s1, .spark_count = 10, .icon = CUI_ICON_CLOCK);
+        cui_metric(ui, "Median build", "3m 42s", .delta = -17.6f, .delta_label = "-17.6%", .lower_is_better = true, .spark = s1, .spark_count = 10, .icon = CUI_ICON_CLOCK);
         cui_metric(ui, "Flaky tests", "7", .delta = 2, .delta_label = "+2 this week", .lower_is_better = true, .spark = s2, .spark_count = 10, .icon = CUI_ICON_TRIANGLE_ALERT);
     }
 }
@@ -2396,7 +3043,7 @@ static void pro_flow(cui_ctx *ui) {
     static const cui_sankey_link links[] = { { 0, 3, 712 }, { 1, 3, 408 }, { 2, 3, 231 }, { 3, 4, 1263 }, { 3, 5, 88 } };
     cui_card(ui, .gap = 12, .width = CUI_FILL) {
         cui_text(ui, "Test runs this week", .font = CUI_FONT_MEDIUM, .size = 15);
-        cui_sankey(ui, "flow", nodes, 6, links, 7, .height = 190);
+        cui_sankey(ui, "flow", nodes, 6, links, (int)(sizeof links / sizeof links[0]), .height = 190);
     }
 }
 static void pro_player(cui_ctx *ui) {
@@ -2749,7 +3396,7 @@ static void accent_body(cui_ctx *ui) {
 }
 static void scene_accent(cui_ctx *ui, int f) {
     if (f < 0) return;
-    cui_column(ui, .width = CUI_FILL, .height = CUI_FILL, .bg = CUI_COLOR_BACKGROUND, .pad = 20, .align = CUI_ALIGN_CENTER, .justify = CUI_JUSTIFY_CENTER) { accent_body(ui); }
+    cui_column(ui, .width = CUI_FILL, .height = CUI_FILL, .bg = CUI_COLOR_BACKGROUND, .pad = cui_viewport_size(ui).x < 360 ? 14 : 20, .align = CUI_ALIGN_CENTER, .justify = CUI_JUSTIFY_CENTER) { accent_body(ui); }
 }
 
 /* ---- app chrome: menu bar, toolbar, status bar, document tabs ---- */
@@ -3116,6 +3763,250 @@ static void scene_docking(cui_ctx *ui, int f) {
     frame_wrap(ui, body_docking);
 }
 
+/* ---- share images: the newer components on the stage, 16:9 ---- */
+static void tw_studio_body(cui_ctx *ui) {
+    static char path[512] = "/Users/maya/Projects/fieldnotes";
+    static const char *const places[] = { "/Users/maya", "/Users/maya/Desktop", "/Users/maya/Documents", "/Users/maya/Projects" };
+    static bool filled;
+    if (!filled) { term_demo_fill(); filled = true; }
+    cui_row(ui, .gap = 20, .align = CUI_ALIGN_START, .width = CUI_FILL) {
+        cui_box(ui, .width = CUI_PX(610)) { cui_file_browser(ui, "files", path, sizeof path, .list = demo_fs, .places = places, .place_count = 4, .height = CUI_PX(430)); }
+        cui_box(ui, .width = CUI_FILL) { cui_terminal(ui, "term", &g_term, .height = 430, .prompt = "~/fieldnotes $ ", .size = 12); }
+    }
+}
+static void scene_tw_studio(cui_ctx *ui, int f) { if (f < 0) return; stage(ui, &look_plain, tw_studio_body); }
+
+static void tw_audio_body(cui_ctx *ui) {
+    static const cui_gauge_band load[] = { { 60, CUI_TONE_SUCCESS }, { 85, CUI_TONE_WARNING }, { 100, CUI_TONE_DANGER } };
+    cui_column(ui, .gap = 24, .align = CUI_ALIGN_CENTER, .width = CUI_FILL) {
+        body_mixer(ui);
+        cui_row(ui, .gap = 28, .align = CUI_ALIGN_CENTER, .justify = CUI_JUSTIFY_CENTER) {
+            cui_radial_gauge(ui, "cpu", 42, 0, 100, .unit = "%", .label = "DSP load", .bands = load, .band_count = 3, .size = 150);
+            cui_radial_gauge(ui, "lat", 6, 0, 20, .unit = " ms", .label = "Latency", .size = 150, .ticks = 5);
+            cui_radial_gauge(ui, "disk", 63, 0, 100, .unit = "%", .label = "Session disk", .no_needle = true, .size = 150, .ticks = -1);
+        }
+    }
+}
+static void scene_tw_audio(cui_ctx *ui, int f) { if (f < 0) return; stage(ui, &look_plain, tw_audio_body); }
+
+static void tw_markets_body(cui_ctx *ui) {
+    static const cui_gauge_band risk[] = { { 40, CUI_TONE_SUCCESS }, { 70, CUI_TONE_WARNING }, { 100, CUI_TONE_DANGER } };
+    cui_row(ui, .gap = 20, .align = CUI_ALIGN_CENTER, .width = CUI_FILL) {
+        cui_box(ui, .width = CUI_GROW(1)) {
+            enum { N = 140 };
+            static cui_candle cs[N];
+            static const char *labels[N];
+            static char buf[N][12];
+            static float sma[N];
+            static bool init;
+            if (!init) { demo_candles(cs, N, labels, buf, sma, 20); init = true; }
+            cui_series ov = { "SMA 20", sma, N, { 0 } };
+            cui_card(ui, .width = CUI_FILL, .gap = 10, .pad = 18) {
+                cui_row(ui, .gap = 10, .align = CUI_ALIGN_CENTER, .width = CUI_FILL) {
+                    cui_text(ui, "NRTH", .font = CUI_FONT_MEDIUM, .size = 15);
+                    cui_text(ui, "Northwind Labs", .color = CUI_COLOR_TEXT_SECONDARY);
+                    cui_spacer(ui);
+                    cui_badge(ui, "Daily", .tone = CUI_TONE_NEUTRAL);
+                }
+                cui_candlestick(ui, "nrth", cs, N, .labels = labels, .overlays = &ov, .overlay_count = 1, .height = 420);
+            }
+        }
+        cui_column(ui, .gap = 16, .width = CUI_PX(250)) {
+            cui_card(ui, .pad = 16, .align = CUI_ALIGN_CENTER, .width = CUI_FILL) {
+                cui_radial_gauge(ui, "risk", 34, 0, 100, .label = "Volatility", .bands = risk, .band_count = 3, .size = 190);
+            }
+            cui_card(ui, .pad = 16, .align = CUI_ALIGN_CENTER, .width = CUI_FILL) {
+                cui_radial_gauge(ui, "goal", 68, 0, 100, .unit = "%", .label = "Of yearly target", .no_needle = true, .size = 190, .ticks = -1);
+            }
+        }
+    }
+}
+static void scene_tw_markets(cui_ctx *ui, int f) { if (f < 0) return; stage(ui, &look_plain, tw_markets_body); }
+
+static void tw_calendar_body(cui_ctx *ui) {
+    static cui_date month = { 2026, 11, 1 }, sel = { 2026, 11, 10 };
+    static char recent[256] = "\xf0\x9f\x91\x8d \xf0\x9f\x8e\x89 \xe2\x9c\x85 \xf0\x9f\x98\x82 \xf0\x9f\x9a\x80 \xf0\x9f\x91\x80 \xe2\x9d\xa4\xef\xb8\x8f \xf0\x9f\x99\x8f";
+    static int tone = 0;
+    cui_row(ui, .gap = 24, .align = CUI_ALIGN_START, .width = CUI_FILL) {
+        cui_card(ui, .pad = 18, .width = CUI_GROW(1)) {
+            cui_month_calendar(ui, "month", &month, month_events, (int)(sizeof month_events / sizeof month_events[0]), .selected = &sel,
+                               .today = (cui_date){ 2026, 11, 8 }, .cell_height = 76);
+        }
+        cui_emoji_picker(ui, "emoji", .recent = recent, .recent_cap = sizeof recent, .tone = &tone, .height = 390);
+    }
+}
+static void scene_tw_calendar(cui_ctx *ui, int f) {
+    if (f < 0) { if (-f - 1 >= 20) cui_input_mouse_move(ui, 865, 195); return; }   /* hover the party popper: the preview names it */
+    stage(ui, &look_plain, tw_calendar_body);
+}
+
+/* ---- instruments ---- */
+
+SCENE(dot_chart) {
+    /* a week of requests per hour: the six days before in grey, today in the accent */
+    static float base[168], today[168];
+    for (int i = 0; i < 168; i++) {
+        float h = (float)(i % 24), day = (float)(i / 24);
+        float load = 18 + 42 * expf(-(h - 14) * (h - 14) / 18.0f) + 6 * sinf(day * 1.7f + h * 0.4f);
+        base[i] = i < 144 ? load : 0;
+        today[i] = i >= 144 ? load * 1.25f : 0;
+    }
+    cui_dot_series series[2] = { { base, "Last six days", false }, { today, "Today", true } };
+    cui_box(ui, UPTO(860))
+        cui_dot_chart(ui, "requests", series, 2, 168, .x_min = 0, .x_max = 168, .x_step = 24, .x_format = "%.0f h",
+                      .height = 220, .unit = "REQ/S");
+}
+
+SCENE(chart_annotations) {
+    /* response times from 14:00 to 15:00, one sample a minute; x is in hours */
+    static float wait[61];
+    for (int i = 0; i < 61; i++) wait[i] = 120 + 90 * sinf(i * 0.21f) + (i > 38 && i < 46 ? 260 : 0) + (float)(i % 7) * 6;
+    const cui_chart_annotation notes[] = {
+        { CUI_ANNOTATION_Y, 0, 300, "SLO", NULL, true },
+        { CUI_ANNOTATION_X, 14 + 39 / 60.0, 0, "DEPLOY 4.12", "14:39", false },
+        { CUI_ANNOTATION_X, 14 + 46 / 60.0, 0, "ROLLBACK", "14:46", false, CUI_COLOR_DANGER },
+        { CUI_ANNOTATION_POINT, 14 + 42 / 60.0, 515, "PEAK 515 MS", NULL, false },
+    };
+    cui_dot_series series[1] = { { wait, "Wait", false } };
+    cui_box(ui, UPTO(820))
+        cui_dot_chart(ui, "wait", series, 1, 61, .x_min = 14, .x_max = 15, .x_units = CUI_AXIS_HOURS, .x_step = 10 / 60.0,
+                      .height = 240, .min = 0, .max = 600, .unit = "MS", .annotations = notes, .annotation_count = 4);
+}
+
+SCENE(event_track) {
+    static double doses[8] = { 7.5, 13, 19.25 };
+    static int count = 3, selected = 1;
+    cui_column(ui, .gap = 10, UPTO(720)) {
+        cui_text(ui, "DOSES TODAY", .font = CUI_FONT_MONO, .color = CUI_COLOR_TEXT_MUTED, .size = 11);
+        cui_event_track(ui, "doses", doses, &count, 8, 6, 30, .step = 0.25, .units = CUI_AXIS_HOURS, .label_step = 3, .selected = &selected);
+    }
+}
+
+SCENE(readouts) {
+    cui_row(ui, .gap = 44, .wrap = true, .align = CUI_ALIGN_END) {
+        cui_readout(ui, "STILL IN YOU AT 23:00", "54", .unit = "MG", .detail = "UNDER THE LINE BY 00:10", .size = CUI_SIZE_LG);
+        cui_readout(ui, "PEAK", "203", .unit = "MG", .detail = "13:06");
+        cui_readout(ui, "HALF-LIFE", "5.0", .unit = "H", .detail = "ADULT AVERAGE", .size = CUI_SIZE_SM);
+        cui_readout(ui, "OVER THE LINE", "2", .unit = "CUPS", .detail = "AFTER 14:00", .size = CUI_SIZE_SM, .accent = true);
+    }
+}
+
+SCENE(dot_display) {
+    cui_column(ui, .gap = 18) {
+        cui_dot_display(ui, "23:41:07", .pitch = 6);
+        cui_dot_display(ui, "LAST CUP BY 10:45", .pitch = 3);
+        cui_dot_display(ui, "21.5\xc2\xb0" "C  \xc2\xb7  48% RH", .pitch = 3, .accent = true);
+    }
+}
+
+/* ---- creative controls ---- */
+static const char *const cc_tag_names[] = { "Pending", "In progress", "Submitted", "In review", "Success", "Failed", "Expired" };
+static bool cc_tag_gone[7];
+static void body_status_tag(cui_ctx *ui) {
+    cui_column(ui, .gap = 18, UPTO(560), .align = CUI_ALIGN_CENTER) {
+        cui_row(ui, .gap = 8, .wrap = true, .justify = CUI_JUSTIFY_CENTER) {
+            for (int k = 0; k < 7; k++) cui_status_tag(ui, cc_tag_names[k], (cui_tag_status)k);
+        }
+        cui_column(ui, .width = CUI_FILL, .bg = CUI_COLOR_SURFACE, .border = 1, .radius = 14, .clip = true) {
+            cui_row(ui, .width = CUI_FILL, .pad_x = 14, .pad_y = 10, .gap = 8, .align = CUI_ALIGN_CENTER, .bg = CUI_COLOR_SURFACE_MUTED, .radius_tl = 14, .radius_tr = 14) {
+                cui_icon(ui, CUI_ICON_TAG, 16, CUI_COLOR_TEXT_SECONDARY);
+                cui_text(ui, "Tags", .font = CUI_FONT_MEDIUM, .color = CUI_COLOR_TEXT_SECONDARY);
+                cui_spacer(ui);
+                cui_text(ui, "small, removable", .size = 12, .color = CUI_COLOR_TEXT_MUTED);
+            }
+            cui_separator(ui);
+            cui_row(ui, .width = CUI_FILL, .pad = 14, .gap = 6, .wrap = true) {
+                for (int k = 0; k < 7; k++)
+                    if (!cc_tag_gone[k] && cui_status_tag(ui, cc_tag_names[k], (cui_tag_status)k, .size = CUI_SIZE_SM, .removable = true, .id = cc_tag_names[k] + 0))
+                        cc_tag_gone[k] = true;
+            }
+        }
+    }
+}
+/* the pointer rests on the removable "Submitted" tag, so its x shows */
+static void scene_status_tag(cui_ctx *ui, int f) {
+    if (f < 0) {
+        cui_rect r = cui_get_rect(ui, cui_make_id(ui, "Submitted"));
+        if (-f - 1 == 3 && r.w > 0) cui_input_mouse_move(ui, r.x + r.w * 0.5f, r.y + r.h * 0.5f);
+        return;
+    }
+    frame_wrap(ui, body_status_tag);
+}
+
+static float cc_coffee = 0.37f, cc_train = 0.8f;
+SCENE(ratio_slider) {
+    cui_column(ui, .gap = 14, UPTO(560)) {
+        cui_ratio_slider(ui, "COFFEE", "MILK", &cc_coffee, .tone = CUI_TONE_WARNING);
+        cui_ratio_slider(ui, "TRAIN", "TEST", &cc_train, .tone = CUI_TONE_INFO);
+    }
+}
+
+static float cc_hue = 190, cc_kelvin = 5600, cc_opacity = 0.72f;
+static int cc_variations = 3, cc_quality = 1;
+static bool cc_picking;
+SCENE(gradient_slider) {
+    cui_box(ui, .dir = CUI_GRID, .columns = 2, .min_column_width = 250, .gap = 12, UPTO(620)) {
+        cui_gradient_slider(ui, "Hue", &cc_hue, 0, 360, .swatch = true);
+        if (cui_gradient_slider(ui, "White balance", &cc_kelvin, 2500, 10000, .track = CUI_GRADIENT_TEMPERATURE, .step = 100,
+                                .tool = CUI_ICON_TARGET, .tool_tooltip = "Pick from image", .tool_on = cc_picking) & CUI_WELL_ACTION)
+            cc_picking = !cc_picking;
+        cui_gradient_slider(ui, "Opacity", &cc_opacity, 0, 1, .track = CUI_GRADIENT_OPACITY, .color = CUI_RGB(0x2bb8a6));   /* the brush color */
+    }
+}
+SCENE(step_slider) {
+    static const char *const quality[] = { "Draft", "Good", "Best" };
+    cui_box(ui, .dir = CUI_GRID, .columns = 2, .min_column_width = 250, .gap = 12, UPTO(620)) {
+        cui_step_slider(ui, "Variations", &cc_variations, 1, 4, .tool = CUI_ICON_REFRESH_CW, .tool_tooltip = "Generate");
+        cui_step_slider(ui, "Quality", &cc_quality, 0, 2, .labels = quality);
+    }
+}
+
+static cui_color cc_palette[5] = {   /* plain initializers: a static array cannot hold CUI_RGB's compound literals in MSVC */
+    { 0xee, 0xf0, 0xf5, 255 }, { 0x5c, 0x63, 0x70, 255 }, { 0x37, 0xc6, 0xd0, 255 }, { 0x1f, 0x3a, 0x5f, 255 }, { 0xf2, 0xbd, 0x68, 255 } };
+static bool cc_locked[5] = { false, true, false, true, false };
+static uint32_t cc_palette_seed = 7;
+static void body_palette_strip(cui_ctx *ui) {
+    cui_column(ui, UPTO(620)) {
+        cui_palette_strip(ui, "Color palette", cc_palette, cc_locked, 5, .seed = &cc_palette_seed, .value = "Click a swatch to lock it");
+    }
+}
+/* the pointer rests on the third swatch, so it widens and shows its code */
+static void scene_palette_strip(cui_ctx *ui, int f) {
+    if (f < 0) {
+        cui_rect r = cui_get_rect(ui, cui_make_id(ui, "Color palette"));
+        if (-f - 1 == 3 && r.w > 0) cui_input_mouse_move(ui, r.x + 14 + (r.w - 14 - 12 - 40) * 0.5f, r.y + r.h - 28);
+        return;
+    }
+    frame_wrap(ui, body_palette_strip);
+}
+
+static int cc_aspect = 1;
+SCENE(aspect_picker) {
+    cui_column(ui, UPTO(620)) {
+        cui_aspect_picker(ui, "Aspect ratio", &cc_aspect, .custom = true);
+    }
+}
+
+static int cc_background = 0, cc_format = 0;
+SCENE(option_action) {
+    static const char *const bg[] = { "hidden", "visible" };
+    static const char *const fmt[] = { "png", "jpg", "webp" };
+    static const char *const sizes[] = { "2.4 MB", "640 KB", "410 KB" };
+    cui_box(ui, .dir = CUI_GRID, .columns = 2, .min_column_width = 250, .gap = 12, UPTO(620)) {
+        cui_option_action(ui, "Background", bg, 2, &cc_background, CUI_ICON_SCISSORS, .tooltip = "Cut out", .value = "erase");
+        cui_option_action(ui, "Save as", fmt, 3, &cc_format, CUI_ICON_DOWNLOAD, .tooltip = "Download", .value = sizes[cc_format]);
+    }
+}
+
+static uint32_t cc_seed = 1234567890u, cc_seed2 = 3141592653u;
+static bool cc_seed_fixed = false, cc_seed2_fixed = true;
+SCENE(seed_field) {
+    cui_column(ui, .gap = 12, UPTO(620)) {
+        cui_seed_field(ui, "Seed", &cc_seed, &cc_seed_fixed, .value = cc_seed_fixed ? "Same image every run" : "Random each run");
+        cui_seed_field(ui, "Noise seed", &cc_seed2, &cc_seed2_fixed, .value = cc_seed2_fixed ? "Same image every run" : "Random each run");
+    }
+}
+
 typedef struct { const char *name; scene_fn fn; float w, h; bool dark_too; bool dark_only; cui_accent accent; } scene;
 
 static void render(const char *dir, const scene *s, bool dark, cui_sw_renderer *sw) {
@@ -3186,6 +4077,575 @@ static void render_states(const char *dir, bool dark, cui_sw_renderer *sw) {
     free(big);
 }
 
+/* ---- developer tools ---- */
+static cui_kv_pair kv_pairs[12];
+static int kv_n = -1;
+static void body_kv(cui_ctx *ui) {
+    if (kv_n < 0) {
+        kv_n = 4;
+        snprintf(kv_pairs[0].key, 64, "Authorization"); snprintf(kv_pairs[0].value, 256, "Bearer 4f9c2e81d0b7a6"); kv_pairs[0].enabled = true; kv_pairs[0].secret = true;
+        snprintf(kv_pairs[1].key, 64, "Accept"); snprintf(kv_pairs[1].value, 256, "application/json"); kv_pairs[1].enabled = true;
+        snprintf(kv_pairs[2].key, 64, "X-Request-Id"); snprintf(kv_pairs[2].value, 256, "7d1c0a"); kv_pairs[2].enabled = false;
+        snprintf(kv_pairs[3].key, 64, "Accept"); snprintf(kv_pairs[3].value, 256, "text/html"); kv_pairs[3].enabled = true;
+    }
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 680) {
+        cui_text(ui, "Headers", .font = CUI_FONT_MEDIUM);
+        cui_kv_editor(ui, "headers", kv_pairs, &kv_n, 12);
+    }
+}
+
+static const cui_diagnostic pbm_diags[] = {
+    { CUI_SEVERITY_ERROR, "use of undeclared identifier 'frame_time'", "src/render/timing.c", 42, 17, "clang", "undeclared-var" },
+    { CUI_SEVERITY_WARNING, "unused variable 'scale'", "src/render/timing.c", 88, 11, "clang", "-Wunused-variable" },
+    { CUI_SEVERITY_ERROR, "incompatible pointer types passing 'float *' to 'double *'", "src/core/layout.c", 210, 33, "clang", "-Wincompatible-pointer-types" },
+    { CUI_SEVERITY_WARNING, "implicit conversion loses floating-point precision", "src/core/layout.c", 318, 22, "clang", "-Wfloat-conversion" },
+    { CUI_SEVERITY_INFO, "function 'measure' could be declared static", "src/core/layout.c", 402, 6, "clang-tidy", "misc-use-internal-linkage" },
+    { CUI_SEVERITY_HINT, "loop variable copied on each iteration; consider a pointer", "src/app/main.c", 51, 9, "clang-tidy", "performance-for-range-copy" },
+    { CUI_SEVERITY_WARNING, "comparison of integers of different signs", "src/app/main.c", 77, 18, "gcc", "-Wsign-compare" },
+};
+static void body_problems(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 760) {
+        cui_problems(ui, "problems", pbm_diags, (int)(sizeof pbm_diags / sizeof pbm_diags[0]), .height = 330);
+    }
+}
+
+static int pl_sel = 3;
+static void body_pipeline(cui_ctx *ui) {
+    static const char *stages_en[] = { "Build", "Test", "Package", "Deploy" };
+        static const cui_pipeline_job jobs[] = {
+        { "linux-x64", 0, CUI_JOB_PASSED, 142 }, { "macos-arm64", 0, CUI_JOB_PASSED, 201 }, { "windows-x64", 0, CUI_JOB_PASSED, 236 },
+        { "unit", 1, CUI_JOB_PASSED, 64 }, { "integration", 1, CUI_JOB_RUNNING, 95 }, { "lint", 1, CUI_JOB_FAILED, 12, true },
+        { "docker image", 2, CUI_JOB_PENDING, -1 }, { "release notes", 2, CUI_JOB_SKIPPED, -1 },
+        { "staging", 3, CUI_JOB_PENDING, -1 }, { "production", 3, CUI_JOB_PENDING, -1 },
+    };
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 920) {
+        cui_pipeline(ui, "run", stages_en, 4, jobs, (int)(sizeof jobs / sizeof jobs[0]), .selected = &pl_sel);
+    }
+}
+
+static const char *const qb_status[] = { "Open", "In progress", "Closed" };
+static cui_query_field qb_fields[] = {
+    { "Status", CUI_QUERY_CHOICE, qb_status, 3 }, { "Assignee", CUI_QUERY_TEXT }, { "Priority", CUI_QUERY_NUMBER }, { "Has PR", CUI_QUERY_BOOL },
+};
+static cui_query_node qb_nodes[16] = {
+    { 0, true, false }, { 1, false, false, 0, 0, "Open" }, { 1, true, true }, { 2, false, false, 1, 0, "me" }, { 2, false, false, 2, 2, "2" },
+};
+static int qb_n = 5;
+static void body_query(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 720) {
+        cui_query_builder(ui, "filter", qb_fields, 4, qb_nodes, &qb_n, 16);
+        char text[256];
+        cui_query_text(qb_fields, 4, qb_nodes, qb_n, text, sizeof text);
+        cui_text(ui, text, .size = 12, .color = CUI_COLOR_TEXT_MUTED);
+    }
+}
+
+static char sc_cron[64] = "30 9 * * 1-5";
+static void body_schedule(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 560) {
+        cui_schedule_picker(ui, "backup", sc_cron, sizeof sc_cron, .now = 1794211200, .utc = true, .next_count = 3);
+    }
+}
+
+static int km_mods = CUI_MOD_PRIMARY;
+static void body_keymap(cui_ctx *ui) {
+    static const cui_keymap_binding binds[] = {
+        { { CUI_MOD_PRIMARY, CUI_KEY_S }, "Save", 0 }, { { CUI_MOD_PRIMARY, CUI_KEY_O }, "Open", 0 }, { { CUI_MOD_PRIMARY, CUI_KEY_N }, "New file", 0 },
+        { { CUI_MOD_PRIMARY, CUI_KEY_W }, "Close tab", 0 }, { { CUI_MOD_PRIMARY, CUI_KEY_P }, "Go to file", 1 }, { { CUI_MOD_PRIMARY, CUI_KEY_G }, "Go to line", 1 },
+        { { CUI_MOD_PRIMARY, CUI_KEY_F }, "Find", 2 }, { { CUI_MOD_PRIMARY, CUI_KEY_H }, "Replace", 2 }, { { CUI_MOD_PRIMARY, CUI_KEY_Z }, "Undo", 2 },
+        { { CUI_MOD_PRIMARY, CUI_KEY_Y }, "Redo", 2 }, { { CUI_MOD_PRIMARY, CUI_KEY_B }, "Build", 3 }, { { CUI_MOD_PRIMARY, CUI_KEY_R }, "Run", 3 },
+        { { CUI_MOD_PRIMARY, CUI_KEY_D }, "Debug", 3 }, { { CUI_MOD_PRIMARY, CUI_KEY_SLASH }, "Comment", 2 }, { { CUI_MOD_PRIMARY, CUI_KEY_E }, "Recent files", 1 },
+        { { CUI_MOD_PRIMARY, CUI_KEY_R }, "Rename symbol", 2 },
+        { { 0, CUI_KEY_F5 }, "Continue", 3 }, { { 0, CUI_KEY_F9 }, "Breakpoint", 3 }, { { 0, CUI_KEY_F10 }, "Step over", 3 }, { { 0, CUI_KEY_F11 }, "Step into", 3 },
+        { { 0, CUI_KEY_F2 }, "Rename", 2 }, { { 0, CUI_KEY_F12 }, "Definition", 1 },
+        { { CUI_MOD_PRIMARY | CUI_MOD_SHIFT, CUI_KEY_P }, "Commands", 1 }, { { CUI_MOD_PRIMARY | CUI_MOD_SHIFT, CUI_KEY_F }, "Find in files", 2 },
+    };
+    static const char *cats_en[] = { "File", "Navigate", "Edit", "Run and debug" };
+        cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 900) {
+        cui_keymap(ui, "keys", binds, (int)(sizeof binds / sizeof binds[0]), .categories = cats_en, .category_count = 4, .mods = &km_mods);
+    }
+}
+
+static const cui_commit cg_commits[] = {
+    { "a91f3c2e", "Merge branch 'feature/trace-viewer'", "Maya Okafor", "2 hours ago", "main, origin/main", { 1, 4 } },
+    { "7be04d19", "Docs: the trace viewer and the waterfall", "Maya Okafor", "3 hours ago", NULL, { 2, -1 } },
+    { "c3d8a7f0", "Fix the ruler's last tick on narrow panels", "Jonas Berg", "5 hours ago", NULL, { 3, -1 } },
+    { "1f22b9e4", "Release 1.2", "Jonas Berg", "yesterday", "tag: v1.2.0", { 6, -1 } },
+    { "e8a0c55b", "Trace viewer: measure a range with Shift+drag", "Priya Nair", "yesterday", "feature/trace-viewer", { 5, -1 } },
+    { "4d9e1a77", "Trace viewer: lanes, spans and markers", "Priya Nair", "2 days ago", NULL, { 6, -1 } },
+    { "90b7f3c1", "Merge pull request #21 from fix/atlas", "Maya Okafor", "3 days ago", NULL, { 7, 8 } },
+    { "52ce8d0a", "Faster soft shadows in software", "Lena Fischer", "3 days ago", NULL, { 9, -1 } },
+    { "b6f1e2d3", "Glyph atlas: compact after a zoom", "Aiko Tanaka", "4 days ago", "fix/atlas", { 9, -1 } },
+    { "0aa4c9e8", "Right to left layout", "Omid Saadat", "5 days ago", NULL, { -1, -1 } },
+};
+static int cg_sel = 1;
+static void body_commits(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 920) {
+        cui_commit_graph(ui, "history", cg_commits, (int)(sizeof cg_commits / sizeof cg_commits[0]), .selected = &cg_sel, .height = 320);
+    }
+}
+
+static const cui_graph_node gv_nodes[] = {
+    { "app", "executable", CUI_TONE_VIOLET }, { "ui", "libcui.a", CUI_TONE_INFO }, { "net", "http client", CUI_TONE_INFO }, { "storage", "sqlite", CUI_TONE_TEAL },
+    { "render", "software, OpenGL", CUI_TONE_INFO }, { "text", "fonts, shaping", CUI_TONE_INFO }, { "tls", "mbedtls", CUI_TONE_WARNING }, { "zlib", NULL, CUI_TONE_NEUTRAL },
+    { "platform", "X11, Win32, Cocoa", CUI_TONE_INFO },
+};
+static const cui_graph_edge gv_edges[] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 4 }, { 1, 5 }, { 1, 8 }, { 2, 6 }, { 2, 7 }, { 3, 7 }, { 5, 7 }, { 4, 8 } };
+static int gv_sel = 1;
+static void body_graph(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 1000) {
+        cui_graph_view(ui, "deps", gv_nodes, 9, gv_edges, 11, .selected = &gv_sel, .height = 340);
+    }
+}
+
+static const cui_net_request wf_reqs[] = {
+    { "https://shop.example.com/", "GET", 200, "document", 18400, 0.000, { 0.002, 0.018, 0.024, 0.031, 0.142, 0.012 } },
+    { "https://shop.example.com/assets/app.css", "GET", 200, "stylesheet", 42100, 0.232, { 0.004, 0, 0, 0, 0.061, 0.022 } },
+    { "https://shop.example.com/assets/app.js", "GET", 200, "script", 186000, 0.233, { 0.005, 0, 0, 0, 0.068, 0.094 } },
+    { "https://cdn.example.net/fonts/inter.woff2", "GET", 200, "font", 48200, 0.241, { 0.003, 0.021, 0.019, 0.028, 0.044, 0.018 } },
+    { "https://shop.example.com/api/session", "POST", 401, "fetch", 312, 0.402, { 0.002, 0, 0, 0, 0.083, 0.001 } },
+    { "https://shop.example.com/api/products?page=1", "GET", 200, "fetch", 9600, 0.404, { 0.002, 0, 0, 0, 0.121, 0.006 } },
+    { "https://shop.example.com/img/hero.avif", "GET", 200, "image", 212000, 0.410, { 0.012, 0, 0, 0, 0.052, 0.188 } },
+    { "https://shop.example.com/img/p/1042.webp", "GET", 304, "image", 0, 0.538, { 0.006, 0, 0, 0, 0.038, 0 } },
+    { "https://shop.example.com/img/p/1043.webp", "GET", 200, "image", 31200, 0.540, { 0.008, 0, 0, 0, 0.041, 0.024 } },
+    { "https://analytics.example.org/collect", "POST", 0, "ping", 0, 0.702, { 0.004, 0.026, 0.031, 0.036, 0.12, 0 } },
+};
+static int wf_sel = 2;
+static void body_waterfall(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 1000) {
+        cui_waterfall(ui, "net", wf_reqs, (int)(sizeof wf_reqs / sizeof wf_reqs[0]), .selected = &wf_sel, .height = 340, .dom_loaded = 0.395, .loaded = 0.68);
+    }
+}
+
+static cui_trace_track tr_tracks[] = { { "Main thread" }, { "Render" }, { "Worker 1" }, { "Worker 2" }, { "GPU" } };
+static cui_trace_span tr_spans[400];
+static int tr_n = 0;
+static cui_trace_view tr_view = { 0.0042, 0.0418, 0, 0.0161, 0.0236 };
+static int tr_sel = -1;
+static void tr_add(const char *name, double s, double e, int track, int depth) { if (tr_n < 400) tr_spans[tr_n++] = (cui_trace_span){ name, s, e, track, depth, 0 }; }
+static void tr_build(void) {
+    for (int f = 0; f < 3; f++) {
+        double t = f * 0.0166;
+        tr_add("Frame", t + 0.0004, t + 0.0151, 0, 0);
+        tr_add("Input", t + 0.0006, t + 0.0019, 0, 1);
+        tr_add("Update", t + 0.0021, t + 0.0092, 0, 1);
+        tr_add("Physics", t + 0.0023, t + 0.0051, 0, 2);
+        tr_add("Animation", t + 0.0053, t + 0.0068, 0, 2);
+        tr_add("Scripts", t + 0.0070, t + 0.0090, 0, 2);
+        tr_add("Layout", t + 0.0094, t + 0.0121, 0, 1);
+        tr_add("Measure", t + 0.0095, t + 0.0108, 0, 2);
+        tr_add("Paint", t + 0.0123, t + 0.0149, 0, 1);
+        tr_add("Record", t + 0.0124, t + 0.0139, 0, 2);
+        tr_add("Submit", t + 0.0152, t + 0.0163, 1, 0);
+        tr_add("Upload", t + 0.0153, t + 0.0157, 1, 1);
+        tr_add("Encode", t + 0.0157, t + 0.0162, 1, 1);
+        tr_add("Decode image", t + 0.0012, t + 0.0074, 2, 0);
+        tr_add("Inflate", t + 0.0013, t + 0.0049, 2, 1);
+        tr_add("Parse JSON", t + 0.0081, t + 0.0118, 3, 0);
+        tr_add("Draw", t + 0.0164, t + 0.0166 + 0.0105, 4, 0);
+    }
+    cui_trace_sort(tr_spans, tr_n);
+}
+static const cui_trace_marker tr_marks[] = { { "vsync", 0.0, CUI_TONE_NEUTRAL }, { "vsync", 0.0166, CUI_TONE_NEUTRAL }, { "GC pause", 0.0273, CUI_TONE_WARNING }, { "vsync", 0.0332, CUI_TONE_NEUTRAL } };
+static void body_trace(cui_ctx *ui) {
+    if (!tr_n) tr_build();
+    if (tr_sel < 0) for (int i = 0; i < tr_n; i++) if (!strcmp(tr_spans[i].name, "Update") && tr_spans[i].start > 0.016 && tr_spans[i].start < 0.03) tr_sel = i;
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 1000) {
+        cui_trace_view(ui, "trace", tr_tracks, 5, tr_spans, tr_n, &tr_view, &tr_sel, .markers = tr_marks, .marker_count = 4, .height = 320);
+    }
+}
+static void scene_dev_kv(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_kv); }
+static void scene_dev_problems(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_problems); }
+static void scene_dev_pipeline(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_pipeline); }
+static void scene_dev_query(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_query); }
+static void scene_dev_schedule(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_schedule); }
+static void scene_dev_keymap(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_keymap); }
+static void scene_dev_commits(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_commits); }
+static void scene_dev_graph(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_graph); }
+static void scene_dev_waterfall(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_waterfall); }
+static void scene_dev_trace(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_trace); }
+
+/* ---- developer tools, second set ---- */
+static char rx_pat[128] = "(?<user>[\\w.]+)@(?<host>[\\w-]+)\\.(com|org)";
+static char rx_text[1024] = "Contact maya.okafor@example.com or jonas@cui-lib.org for access.\nOld address: priya@legacy.net (no longer read).\nSupport: help@example.com";
+static void body_regex(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 760) {
+        cui_regex_tester(ui, "rx", rx_pat, sizeof rx_pat, rx_text, sizeof rx_text, .height = 110);
+    }
+}
+
+static const cui_test_item tx_items[] = {
+    { "layout", 0 }, { "row distributes extra space", 1, CUI_JOB_PASSED, 0.004f }, { "wraps to the next line", 1, CUI_JOB_PASSED, 0.006f },
+    { "mirrors under right to left", 1, CUI_JOB_FAILED, 0.012f, "expected x = 412, got 388 (padding not mirrored)" },
+    { "text", 0 }, { "shapes Persian", 1, CUI_JOB_PASSED, 0.210f }, { "ellipsis keeps whole characters", 1, CUI_JOB_PASSED, 0.003f },
+    { "bidi brackets", 1, CUI_JOB_SKIPPED, -1 },
+    { "renderer", 0 }, { "software", 1 }, { "rounded corners", 2, CUI_JOB_PASSED, 0.031f }, { "soft shadows", 2, CUI_JOB_RUNNING, -1 },
+    { "OpenGL", 1 }, { "atlas growth", 2, CUI_JOB_PENDING, -1 }, { "slow gradient path", 2, CUI_JOB_PASSED, 1.42f },
+};
+static void body_tests(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 760) {
+        cui_test_explorer(ui, "tests", tx_items, (int)(sizeof tx_items / sizeof tx_items[0]), .height = 500);
+    }
+}
+
+static const char *const st_src1[] = { "function total(cart) {", "  let sum = 0;", "  for (const item of cart.items) {", "    sum += item.price * item.qty;", "  }", "  return sum;" };
+static const char *const st_src2[] = { "export function checkout(user) {", "  const cart = carts.get(user.id);", "  const amount = total(cart);", "  return charge(user, amount);" };
+static const cui_stack_frame st_frames[] = {
+    { "total", "src/cart.js", 3, 29, false, st_src1, 6, 1 },
+    { "checkout", "src/checkout.js", 3, 18, false, st_src2, 4, 1 },
+    { "handle", "node_modules/express/lib/router/layer.js", 95, 5, true },
+    { "next", "node_modules/express/lib/router/route.js", 149, 13, true },
+    { "dispatch", "node_modules/express/lib/router/index.js", 284, 15, true },
+    { "onRequest", "src/server.js", 41, 9, false },
+};
+static void body_stack(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 760) {
+        cui_stack_trace(ui, "trace", st_frames, 6, .title = "TypeError", .message = "Cannot read properties of undefined (reading 'items')", .lang = "js");
+    }
+}
+
+static int rq_method = 1;
+static char rq_url[256] = "https://api.example.com/v1/orders?status=open&limit=20";
+static cui_kv_pair rq_params[8];
+static int rq_n = -1;
+static void body_request(cui_ctx *ui) {
+    if (rq_n < 0) rq_n = cui_url_params(rq_url, rq_params, 8);
+    cui_column(ui, .gap = 12, .width = CUI_FILL, .max_width = 760) {
+        cui_request_bar_result r = cui_request_bar(ui, "req", &rq_method, rq_url, sizeof rq_url);
+        if (r.changed) rq_n = cui_url_params(rq_url, rq_params, 8);
+        if (cui_kv_editor(ui, "params", rq_params, &rq_n, 8)) cui_url_set_params(rq_url, sizeof rq_url, rq_params, rq_n);
+        cui_response_status(ui, 201, 0.142, 18400);
+    }
+}
+
+static float up_api[90], up_web[90], up_db[90], up_cdn[90];
+static void body_uptime(cui_ctx *ui) {
+    static bool init;
+    if (!init) {
+        init = true;
+        for (int i = 0; i < 90; i++) {
+            up_api[i] = 1; up_web[i] = 1; up_db[i] = 1; up_cdn[i] = i < 20 ? -1 : 1;
+            if (i % 17 == 5) up_api[i] = 0.9985f;
+            if (i == 61) up_api[i] = 0.962f;
+            if (i == 44) up_web[i] = 0.93f;
+            if (i % 23 == 9) up_db[i] = 0.995f;
+            if (i == 88) up_db[i] = 0.97f;
+        }
+    }
+    static const char *names_en[] = { "API", "Website", "Database", "CDN" };
+    const cui_uptime_service sv[] = { { names_en[0], up_api, 90 }, { names_en[1], up_web, 90 }, { names_en[2], up_db, 90 }, { names_en[3], up_cdn, 90 } };
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 860) {
+        cui_uptime(ui, "status", sv, 4, .last_day = (cui_date){ 2026, 11, 9 });
+    }
+}
+
+static float th_info[96], th_warn[96], th_err[96];
+static double th_s0 = 1794240000 + 3600 * 5, th_s1 = 1794240000 + 3600 * 7.5;
+static void body_histogram(cui_ctx *ui) {
+    static bool init;
+    if (!init) {
+        init = true;
+        for (int i = 0; i < 96; i++) {
+            double x = i / 96.0;
+            th_info[i] = (float)(120 + 80 * sin(x * 6.28 * 2) + (i * 37 % 23));
+            th_warn[i] = (float)(12 + (i * 13 % 9) + (i > 60 && i < 70 ? 40 : 0));
+            th_err[i] = (float)((i * 7 % 5) + (i > 62 && i < 67 ? 30 : 0));
+        }
+    }
+    const cui_histogram_series se[] = { { "Info", th_info, CUI_TONE_INFO }, { "Warning", th_warn, CUI_TONE_WARNING }, { "Error", th_err, CUI_TONE_DANGER } };
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 900) {
+        cui_time_histogram(ui, "logs", 1794240000, 900, 96, se, 3, &th_s0, &th_s1, .utc = true, .height = 150);
+    }
+}
+
+static const cui_coverage_file cv_files[] = {
+    { "src/core/layout.c", 1840, 1702, 620, 541, 88, 86 }, { "src/core/state.c", 420, 401, 96, 90, 31, 31 },
+    { "src/core/draw.c", 960, 610, 300, 160, 54, 40 }, { "src/text/shape.c", 2210, 1490, 802, 411, 120, 88 },
+    { "src/text/atlas.c", 640, 598, 140, 131, 30, 30 }, { "src/render/gl.c", 1300, 410, 260, 60, 70, 22 },
+    { "src/render/software.c", 2400, 2210, 900, 799, 140, 136 }, { "src/main.c", 120, 120, 10, 10, 4, 4 },
+};
+static void body_coverage(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 820) {
+        cui_coverage(ui, "cov", cv_files, 8, .height = 372);
+    }
+}
+
+static const char *const bl_lines[] = {
+    "#include \"cui_internal.h\"", "", "/* the width a component asks for */", "static float measure(cui_node *n) {", "    float w = n->pad[1] + n->pad[3];",
+    "    for (int c = n->first; c >= 0; c = next(c))", "        w += width_of(c) + n->gap;", "    return w - n->gap;", "}", "",
+    "void cui__layout(cui_ctx *ui) {", "    for (int i = 0; i < ui->node_count; i++)", "        measure(&ui->nodes[i]);", "    place(ui, 0);  /* the root */", "}",
+};
+static const int bl_commit[] = { 0, 0, 1, 1, 2, 2, 2, 1, 1, 0, 3, 3, 4, 3, 3 };
+static const cui_blame_commit bl_commits[] = {
+    { "a1b2c3d4e5", "Maya Okafor", "First layout pass", 1730000000 }, { "b2c3d4e5f6", "Jonas Berg", "Measure: count padding once", 1760000000 },
+    { "c3d4e5f6a7", "Priya Nair", "Gaps between children", 1790000000 }, { "d4e5f6a7b8", "Omid Saadat", "Layout entry point", 1793000000 },
+    { "e5f6a7b8c9", "Aiko Tanaka", "Measure every node", 1794100000 },
+};
+static void body_blame(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 900) {
+        cui_blame(ui, "blame", bl_lines, bl_commit, 15, bl_commits, 5, .lang = "c", .now = 1794211200, .height = 320, .first_line = 120);
+    }
+}
+
+static cui_feature_flag ff_flags[] = {
+    { "new-checkout", "Single-page checkout with saved cards", { true, true, false }, { 0, 25, 0 } },
+    { "dark-mode-default", "Start new accounts in dark mode", { true, false, false } },
+    { "search-v2", "Ranked search with typo tolerance", { true, true, true }, { 0, 100, 5 } },
+    { "export-pdf", "Export reports as PDF", { false, false, false } },
+};
+static void body_flags(cui_ctx *ui) {
+    static const char *envs[] = { "Development", "Staging", "Production" };
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 860) {
+        cui_feature_flags(ui, "flags", ff_flags, 4, envs, 3);
+    }
+}
+
+static const cui_api_param ax_p1[] = { { "id", "path", "string", true, "The user's id" }, { "fields", "query", "string", false, "Comma separated fields to return" } };
+static const cui_api_param ax_p2[] = { { "limit", "query", "integer", false, "At most this many, default 20" }, { "cursor", "query", "string", false, "From a previous page" } };
+static const cui_api_endpoint ax_eps[] = {
+    { "GET", "/users", "List users", "Users", false, ax_p2, 2 }, { "POST", "/users", "Create a user", "Users" },
+    { "GET", "/users/{id}", "Get a user", "Users", false, ax_p1, 2 }, { "PATCH", "/users/{id}", "Update a user", "Users", false, ax_p1, 1 },
+    { "DELETE", "/users/{id}", "Delete a user", "Users", false, ax_p1, 1 }, { "GET", "/orders", "List orders", "Orders", false, ax_p2, 2 },
+    { "PUT", "/orders/{id}/status", "Set an order's status", "Orders" }, { "GET", "/v1/orders", "List orders (old)", "Orders", true },
+};
+static int ax_sel = 2;
+static void body_api(cui_ctx *ui) {
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .max_width = 820) {
+        cui_api_explorer(ui, "api", ax_eps, 8, .selected = &ax_sel);
+    }
+}
+static void scene_dev2_regex(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_regex); }
+static void scene_dev2_tests(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_tests); }
+static void scene_dev2_stack(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_stack); }
+static void scene_dev2_request(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_request); }
+static void scene_dev2_uptime(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_uptime); }
+static void scene_dev2_histogram(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_histogram); }
+static void scene_dev2_coverage(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_coverage); }
+static void scene_dev2_blame(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_blame); }
+static void scene_dev2_flags(cui_ctx *ui, int f) { if (f < 0) return; frame_wrap(ui, body_flags); }
+/* the explorer with one endpoint open: a click on its row, then the pointer leaves */
+static void scene_dev2_api(cui_ctx *ui, int f) {
+    if (f < 0) {
+        int t = -f - 1;
+        cui_rect r = cui_get_rect(ui, cui_make_id(ui, "api"));
+        if (t == 3) cui_input_mouse_move(ui, r.x + r.w * 0.5f, r.y + 36 + 28 + 32 * 2 + 16);
+        if (t == 4) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, true);
+        if (t == 5) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, false);
+        if (t == 6) cui_input_mouse_leave(ui);
+        return;
+    }
+    frame_wrap(ui, body_api);
+}
+
+/* ---- canvas and bars: grouped toolbar, format bar, live cursors, canvas controls, result card, selection bar ---- */
+static bool cb_num = true, cb_bold, cb_italic;
+static int cb_mode;
+static void cb_grouped(cui_ctx *ui, const char *id) {
+    static const char *const modes[] = { CUI_ICON_MOVE, CUI_ICON_SQUARE_PEN, CUI_ICON_TYPE };
+    static const char *const mode_names[] = { "Move", "Draw", "Text" };
+    cui_toolbar(ui, id, .style = CUI_TOOLBAR_GROUPED) {
+        cui_toolbar_group(ui) {
+            cui_toolbar_button(ui, CUI_ICON_UNDO_2, .tooltip = "Undo", .shortcut = "Ctrl Z");
+            cui_toolbar_button(ui, CUI_ICON_REDO_2, .tooltip = "Redo", .shortcut = "Ctrl Shift Z");
+        }
+        cui_toolbar_group(ui) {
+            cui_toolbar_button(ui, NULL, .label = "123", .tooltip = "Numbers", .toggle = &cb_num);
+            cui_toolbar_button(ui, CUI_ICON_BOLD, .tooltip = "Bold", .toggle = &cb_bold);
+            cui_toolbar_button(ui, CUI_ICON_ITALIC, .tooltip = "Italic", .toggle = &cb_italic);
+            cui_toolbar_radio(ui, "mode", modes, 3, &cb_mode, .labels = mode_names);
+        }
+        cui_toolbar_primary(ui, CUI_ICON_SPARKLES, .tooltip = "Generate");
+    }
+}
+SCENE(grouped_toolbar) {
+    cui_column(ui, .gap = 20, .width = CUI_FILL, .align = CUI_ALIGN_CENTER) {
+        cb_grouped(ui, "grouped");
+        cui_box(ui, .width = CUI_FILL, .max_width = 300, .align = CUI_ALIGN_CENTER) { cb_grouped(ui, "narrow"); }
+    }
+}
+
+static cui_text_format cb_fmt;
+static void body_format_bar(cui_ctx *ui) {
+    cui_column(ui, .width = CUI_FILL, .height = CUI_FILL, .align = CUI_ALIGN_CENTER, .justify = CUI_JUSTIFY_START) { cui_format_bar(ui, "fmt", &cb_fmt); }
+}
+/* the style menu, open */
+static void scene_format_bar(cui_ctx *ui, int f) {
+    if (f < 0) {
+        int t = -f - 1;
+        if (t == 0) cb_fmt = (cui_text_format){ CUI_TONE_ROSE, true, false, false, 0, 44, CUI_FORMAT_ALIGN_LEFT, CUI_FORMAT_LIST_NONE };
+        cui_rect r = cui_get_rect(ui, nested_id(ui, "fmt", "#style"));
+        if (t == 4) move_to(ui, r, 0.5f, 0.5f);
+        if (t == 5) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, true);
+        if (t == 6) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, false);
+        if (t == 7) cui_input_mouse_leave(ui);
+        return;
+    }
+    frame_wrap(ui, body_format_bar);
+}
+
+/* a small prompt graph with three people on it; the cursors are pinned so the picture holds still */
+enum { CB_POS = 1, CB_NEG, CB_GEN_POS, CB_GEN_NEG };
+static cui_node_view cb_view = { 10, 6, 1 };
+static float cb_nodes[3][2] = { { 36, 64 }, { 36, 206 }, { 330, 124 } };
+static bool cb_grid = true;
+static void cb_canvas(cui_ctx *ui, const char *id, bool people, cui_node_view *view, float height) {
+    static const cui_live_user users[] = {
+        { .name = "Paul", .tone = CUI_TONE_WARNING, .x = 118, .y = 172, .speaking = true },
+        { .name = "Kate", .tone = CUI_TONE_INFO, .x = 432, .y = 156, .says = "Bumping steps to 40?" },
+        { .name = "Mario", .tone = CUI_TONE_ROSE, .x = 236, .y = 306 },
+    };
+    cui_canvas_toggle toggles[] = { { CUI_ICON_EYE, "Show grid", &cb_grid }, { CUI_ICON_LAYERS, "Layers", NULL } };
+    cui_box(ui, .dir = CUI_STACK, .width = CUI_FILL, .height = CUI_PX(height), .radius = 14, .clip = true) {
+        if (cui_node_editor_begin(ui, id, view, .height = CUI_PX(height), .no_grid = !cb_grid)) {
+            static const char *titles[3] = { "Positive", "Negative", "Generate" };
+            static const char *bodies[3] = { "A black bear, minimalist style, soft gradients", "No text, no people", "Steps 30 \xc2\xb7 dpm++ 2M" };
+            for (int i = 0; i < 3; i++) {
+                cui_node_begin(ui, i, &cb_nodes[i][0], &cb_nodes[i][1], titles[i], .width = 184);
+                if (i < 2) cui_node_output(ui, i == 0 ? CB_POS : CB_NEG, i == 0 ? "Prompt" : "Avoid", .type = 1);
+                else { cui_node_input(ui, CB_GEN_POS, "Prompt", .type = 1); cui_node_input(ui, CB_GEN_NEG, "Avoid", .type = 1); }
+                cui_node_content(ui) { cui_text(ui, bodies[i], .size = 12, .color = CUI_COLOR_TEXT_SECONDARY); }
+                cui_node_end(ui);
+                if (people && i == 2) cui_selection_ring(ui, CUI_COLOR_WARNING, .name = "Paul");
+            }
+            cui_node_link(ui, 1, CB_POS, CB_GEN_POS);
+            cui_node_link(ui, 2, CB_NEG, CB_GEN_NEG);
+            cui_node_editor_end(ui);
+        }
+        cui_rect bounds = { cb_nodes[0][0], cb_nodes[0][1], cb_nodes[2][0] + 184 - cb_nodes[0][0], 290 };
+        cui_canvas_controls(ui, "zoom", view, .content = bounds, .toggles = toggles, .toggle_count = 2);
+        if (people) {
+            cui_live_cursors(ui, "people", users, 3, .view = view);
+            cui_box(ui, .pad = 12) { cui_presence_pill(ui, "here", users, 3); }
+        }
+    }
+}
+SCENE(live_cursors) { cb_canvas(ui, "prompt", true, &cb_view, 360); }
+
+static cui_node_view cb_view2;
+static void body_canvas_controls(cui_ctx *ui) { cb_canvas(ui, "zoomed", false, &cb_view2, 320); }
+/* one step out from the rail */
+static void scene_canvas_controls(cui_ctx *ui, int f) {
+    if (f < 0) {
+        int t = -f - 1;
+        if (t == 0) cb_view2 = (cui_node_view){ 10, 6, 1 };   /* the light and dark renders each start at 100% */
+        cui_rect r = cui_get_rect(ui, nested_id(ui, "zoom", "#zoom"));
+        if (t == 4) cui_input_mouse_move(ui, r.x + r.w * 0.5f, r.y + r.h + 20);
+        if (t == 5) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, true);
+        if (t == 6) cui_input_mouse_button(ui, CUI_MOUSE_LEFT, false);
+        if (t == 7) cui_input_mouse_leave(ui);
+        return;
+    }
+    frame_wrap(ui, body_canvas_controls);
+}
+
+/* a picture made here: a sky, a low sun and soft hills */
+/* the texture belongs to one context, so it lives in that context's state store, freed with it;
+ * a cache keyed by the context's address could hand a new context at the same address a
+ * texture from one already destroyed */
+typedef struct { cui_texture tex; } shots_result_pic;
+static void shots_result_pic_free(cui_ctx *ui, void *data) { shots_result_pic *t = data; if (t->tex) cui_image_destroy(ui, t->tex); }
+static cui_texture cb_result_image(cui_ctx *ui) {
+    const cui_id pic_id = 0x5E5017A6u;   /* a fixed id: the picture is shared by every page that shows it */
+    shots_result_pic *held = cui_state(ui, pic_id, sizeof *held);
+    if (held->tex) return held->tex;
+    enum { W = 288, H = 360 };
+    static unsigned char px[W * H * 4];
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            float acc[3] = { 0, 0, 0 };
+            for (int s = 0; s < 4; s++) {   /* four samples a pixel, for smooth edges */
+            float fx = x + 0.25f + 0.5f * (s & 1), fy = y + 0.25f + 0.5f * (s >> 1);
+            float v = fy / H, r, g, b;
+            if (v < 0.48f) { float k = v / 0.48f; r = 118 + (185 - 118) * k; g = 169 + (212 - 169) * k; b = 236 + (246 - 236) * k; }
+            else { float k = (v - 0.48f) / 0.52f; r = 185 + (242 - 185) * k; g = 212 + (217 - 212) * k; b = 246 + (203 - 246) * k; }
+            float dx = fx - W * 0.66f, dy = fy - H * 0.32f, d = sqrtf(dx * dx + dy * dy) / W;
+            float sun = d < 0.08f ? 1 : d < 0.24f ? 0.55f * (1 - (d - 0.09f) / 0.15f) : 0;
+            if (sun > 0) { sun = sun > 1 ? 1 : sun; r += (255 - r) * sun; g += (247 - g) * sun; b += (236 - b) * sun; }
+            static const float hills[3][6] = { { 0.18f, 1.04f, 1.30f, 0.62f, 0.42f, 0 }, { 0.92f, 1.08f, 1.20f, 0.58f, 0.44f, 1 }, { 0.5f, 1.18f, 1.6f, 0.70f, 0.40f, 2 } };
+            static const float hc[3][3] = { { 238, 143, 120 }, { 184, 96, 106 }, { 122, 63, 82 } };
+            for (int h = 0; h < 3; h++) {
+                float ex = (fx / W - hills[h][0]) / (hills[h][2] * 0.5f * hills[h][4] * 2), ey = (v - hills[h][1]) / (hills[h][3] * 0.5f * hills[h][4] * 2);
+                if (ex * ex + ey * ey < 1) { r = hc[h][0]; g = hc[h][1]; b = hc[h][2]; }
+            }
+            acc[0] += r * 0.25f; acc[1] += g * 0.25f; acc[2] += b * 0.25f;
+            }
+            unsigned char *p = &px[(y * W + x) * 4];
+            p[0] = (unsigned char)acc[0]; p[1] = (unsigned char)acc[1]; p[2] = (unsigned char)acc[2]; p[3] = 255;
+        }
+    held->tex = cui_image_create(ui, W, H, px);
+    cui_state_on_free(ui, pic_id, shots_result_pic_free);
+    return held->tex;
+}
+/* a picture, a secret and a spoiler; the key is shown, the others covered */
+static bool veil_photo, veil_key = true, veil_spoiler;
+static void body_veil(cui_ctx *ui) {
+    cui_column(ui, .gap = 12, .pad = 12, .bg = CUI_COLOR_SURFACE, .border = 1, .radius = 16, UPTO(420)) {
+        cui_veil(ui, "photo", &veil_photo, .label = "Sensitive image", .hint = "Click to show", .toggle = true, .radius = 10) {
+            cui_image(ui, cb_result_image(ui), .width = CUI_PX(234), .height = CUI_PX(150), .radius = 10);
+        }
+        cui_row(ui, .gap = 8, .align = CUI_ALIGN_CENTER, .pad = 8, .pad_x = 10, .bg = CUI_COLOR_SURFACE_MUTED, .radius = 10, .width = CUI_FILL) {
+            cui_text(ui, "sk-live-", .font = CUI_FONT_MONO, .size = 12.5f, .color = CUI_COLOR_TEXT_SECONDARY);
+            cui_box(ui, .width = CUI_FILL) {
+                cui_veil(ui, "key", &veil_key, .color = CUI_COLOR_SURFACE) { cui_text(ui, "4f9a82c1e07d55b3a9", .font = CUI_FONT_MONO, .size = 12.5f); }
+            }
+            if (cui_button(ui, veil_key ? "Hide" : "Reveal", .size = CUI_SIZE_SM)) veil_key = !veil_key;
+        }
+        cui_row(ui, .gap = 4, .wrap = true, .align = CUI_ALIGN_CENTER) {
+            cui_text(ui, "Finished it last night. The ending:");
+            cui_veil(ui, "spoiler", &veil_spoiler, .toggle = true, .radius = 4) { cui_text(ui, "the keeper was the narrator"); }
+        }
+    }
+}
+static void scene_veil(cui_ctx *ui, int f) {
+    if (f < 0) return;
+    frame_wrap(ui, body_veil);
+}
+
+static bool cb_saved;
+static int cb_scale = 1, cb_type;
+static void cb_result(cui_ctx *ui) {
+    static const char *const scales[] = { "1x", "2x", "4x" }, *const types[] = { "PNG", "JPG", "WEBP" };
+    cui_column(ui, .gap = 10, .width = CUI_FILL, .align = CUI_ALIGN_CENTER) {
+        cui_result_card(ui, "result", cb_result_image(ui), "Final result", .caption = "Minimal illustration, soft gradients and smooth shapes against a clear sky",
+                        .badge = "Done in 4.2 s", .image_w = 288, .image_h = 360, .width = CUI_PX(344));
+        cui_toolbar(ui, "result-actions", .style = CUI_TOOLBAR_FLOATING) {
+            cui_toolbar_button(ui, CUI_ICON_MAXIMIZE_2, .tooltip = "Expand");
+            cui_toolbar_button(ui, CUI_ICON_BOOKMARK, .tooltip = "Save", .toggle = &cb_saved, .tone = CUI_TONE_WARNING);
+            cui_toolbar_button(ui, CUI_ICON_COPY, .tooltip = "Copy");
+            cui_toolbar_button(ui, CUI_ICON_PANEL_LEFT, .tooltip = "Compare");
+            cui_toolbar_separator(ui);
+            cui_toolbar_cycle(ui, "scale", scales, 3, &cb_scale, .tooltip = "Scale");
+            cui_toolbar_cycle(ui, "type", types, 3, &cb_type, .tooltip = "Format");
+            cui_toolbar_separator(ui);
+            cui_toolbar_button(ui, CUI_ICON_DOWNLOAD, .tooltip = "Download");
+        }
+    }
+}
+SCENE(result_card) { cui_column(ui, .width = CUI_FILL, .align = CUI_ALIGN_CENTER) { cb_result(ui); } }
+
+static bool cb_picked[5] = { true, true, true, false, false };
+static void cb_files(cui_ctx *ui) {
+    static const char *names[] = { "hero-dark.png", "hero-light.png", "social-card.png", "icon-512.png", "thumb@2x.png" };
+    static const char *sizes[] = { "2.4 MB", "2.3 MB", "812 KB", "96 KB", "140 KB" };
+    static const cui_selection_action acts[] = { { CUI_ICON_MOVE, "Move" }, { CUI_ICON_COPY, "Copy" }, { CUI_ICON_TRASH_2, "Delete", CUI_TONE_DANGER } };
+    cui_column(ui, .id = "files", .width = CUI_FILL, .max_width = 520, .pad = 4, .gap = 2, .bg = CUI_COLOR_SURFACE, .border = 1, .radius = 14) {
+        for (int k = 0; k < 5; k++) {
+            cui_push_id_int(ui, k);
+            cui_row(ui, .width = CUI_FILL, .height = CUI_PX(44), .pad_x = 10, .gap = 12, .align = CUI_ALIGN_CENTER, .radius = 10,
+                    .bg = cb_picked[k] ? CUI_COLOR_ACCENT_SUBTLE : (cui_color){ 0 }) {
+                cui_checkbox(ui, "##pick", &cb_picked[k]);
+                cui_icon(ui, CUI_ICON_IMAGE, 15, cui_color_of(ui, CUI_COLOR_TEXT_MUTED));
+                cui_box(ui, .width = CUI_FILL) { cui_label(ui, names[k]); }
+                cui_text(ui, sizes[k], .size = 12, .color = CUI_COLOR_TEXT_MUTED, .tabular = true);
+            }
+            cui_pop_id(ui);
+        }
+    }
+    int a = cui_selection_bar(ui, "bulk", 0, acts, 3, .selected = cb_picked, .item_count = 5, .anchor = cui_make_id(ui, "files"));
+    if (a == 2) for (int k = 0; k < 5; k++) cb_picked[k] = false;
+}
+SCENE(selection_bar) { cui_column(ui, .width = CUI_FILL, .align = CUI_ALIGN_CENTER, .pad_bottom = 56) { cb_files(ui); } }
+
 int main(int argc, char **argv) {
     const char *dir = argc > 1 ? argv[1] : ".";
     static const scene scenes[] = {
@@ -3193,15 +4653,21 @@ int main(int argc, char **argv) {
         { "toggles", scene_toggles, 680, 150, true }, { "slider", scene_slider, 480, 170, true },
         { "inputs", scene_inputs, 680, 230, true }, { "textarea", scene_textarea, 540, 200, false },
         { "pickers", scene_pickers, 680, 130, false }, { "select", scene_select_open, 320, 330, true },
-        { "calendar", scene_calendar, 340, 360, true }, { "tabs", scene_tabs, 580, 160, true },
+        { "calendar", scene_calendar, 340, 360, true }, { "calendar-months", scene_calendar_months, 340, 360, true }, { "tabs", scene_tabs, 580, 160, true },
         { "navigation", scene_navigation, 620, 200, false }, { "sidebar", scene_sidebar, 260, 210, true },
         { "menu", scene_menu, 300, 290, true }, { "dialog", scene_dialog, 620, 340, true },
         { "toast", scene_toast, 420, 220, true }, { "tooltip", scene_tooltip, 260, 150, false },
         { "alerts", scene_alerts, 620, 210, true }, { "feedback", scene_feedback, 520, 220, false },
+        { "dither-progress", scene_dither_progress, 620, 150, true, false, CUI_ACCENT_NEUTRAL },
+        { "dither-spinners", scene_dither_spinners, 800, 860, true, false, CUI_ACCENT_NEUTRAL },
+        { "status-spinner", scene_status_spinner, 600, 170, true, false, CUI_ACCENT_NEUTRAL },
+        { "dither-skeleton", scene_dither_skeleton, 680, 210, true, false, CUI_ACCENT_NEUTRAL },
+        { "pattern-meter", scene_pattern_meter_hover, 660, 280, true },
         { "badges", scene_badges, 600, 160, true }, { "cards", scene_cards, 700, 230, true },
         { "empty-state", scene_empty, 580, 340, true }, { "table", scene_table, 680, 250, true },
         { "tree-list", scene_tree, 660, 230, false }, { "accordion", scene_accordion, 580, 200, false },
         { "chips", scene_chips, 520, 140, false }, { "line-chart", scene_line_chart, 740, 320, true },
+        { "dither-area", scene_dither_area, 740, 340, true },
         { "bar-donut", scene_bar_chart, 840, 290, true }, { "command-palette", scene_palette, 680, 460, true },
         { "icons", scene_icons, 1040, 1120, false },
         { "radio-cards", scene_radio_cards, 940, 170, true }, { "tag-otp", scene_tag_otp, 520, 330, true },
@@ -3230,17 +4696,19 @@ int main(int argc, char **argv) {
         { "shortcut-recorder", scene_shortcut_rec, 760, 110, true },
         { "multi-select", scene_multi, 380, 420, true }, { "date-range", scene_range, 760, 440, true },
         { "time-picker", scene_time, 420, 330, true }, { "wheels", scene_wheels, 700, 340, true },
-        { "ruler-histogram", scene_rulers, 860, 224, true }, { "capture", scene_capture, 900, 300, true },
+        { "ruler-histogram", scene_rulers, 860, 224, true }, { "mixer", scene_mixer, 760, 330, true }, { "capture", scene_capture, 900, 300, true },
         { "hover-card", scene_hover_card, 460, 220, true }, { "confirm-popover", scene_confirm_pop, 420, 260, true },
         { "expandables", scene_expandables, 680, 320, true }, { "banner-countdown", scene_banner_countdown, 820, 230, true },
         { "checklist", scene_checklist, 500, 420, true }, { "toc", scene_toc_input, 760, 320, true },
         { "undo-toast", scene_undo, 460, 200, true },
         { "data-grid", scene_data_grid, 760, 312, true }, { "code-block", scene_code_block, 720, 340, true },
-        { "tree-table", scene_tree_table, 760, 576, true }, { "path-bar", scene_path_bar, 680, 330, true },
+        { "tree-table", scene_tree_table, 760, 576, true }, { "tree-table-drag", scene_tree_table_drag, 600, 420, true },
+        { "tree-table-menu", scene_tree_table_menu, 600, 420, true }, { "path-bar", scene_path_bar, 680, 330, true },
         { "json-view", scene_json_view, 560, 330, true }, { "markdown", scene_markdown, 700, 850, true },
         { "code-editor", scene_code_editor, 760, 446, true },
+        { "code-editor-text", scene_code_editor_text, 620, 264, true },
         { "diff-view", scene_diff_view, 900, 480, true },
-        { "inspector", scene_inspector, 520, 640, true }, { "log-console", scene_log_console, 820, 440, true }, { "chat", scene_chat, 560, 440, true },
+        { "inspector", scene_inspector, 520, 640, true }, { "log-console", scene_log_console, 820, 440, true }, { "terminal", scene_terminal, 820, 420, true }, { "emoji-picker", scene_emoji_picker, 720, 470, true }, { "chat", scene_chat, 560, 440, true },
         { "hex-viewer", scene_hex_viewer, 760, 420, true },
         { "curve-editor", scene_curve_editor, 660, 400, true }, { "gradient-editor", scene_gradient_editor, 600, 210, true },
         { "timeline-editor", scene_timeline_editor, 960, 660, true },
@@ -3249,9 +4717,11 @@ int main(int argc, char **argv) {
         { "kanban", scene_kanban, 920, 480, true }, { "week-calendar", scene_week_calendar, 960, 520, true },
         { "gantt", scene_gantt, 1000, 360, true }, { "node-editor", scene_node_editor, 1000, 540, true },
         { "flame-graph", scene_flame, 1000, 300, true },
+        { "regex-tester", scene_dev2_regex, 760, 330, true }, { "test-explorer", scene_dev2_tests, 800, 560, true }, { "stack-trace", scene_dev2_stack, 800, 400, true }, { "request-bar", scene_dev2_request, 800, 270, true }, { "uptime", scene_dev2_uptime, 900, 380, true }, { "time-histogram", scene_dev2_histogram, 940, 250, true }, { "coverage", scene_dev2_coverage, 860, 430, true }, { "blame", scene_dev2_blame, 940, 380, true }, { "feature-flags", scene_dev2_flags, 900, 320, true }, { "api-explorer", scene_dev2_api, 860, 510, true },
+        { "kv-editor", scene_dev_kv, 720, 300, true }, { "problems", scene_dev_problems, 800, 410, true }, { "pipeline", scene_dev_pipeline, 960, 240, true }, { "query-builder", scene_dev_query, 760, 330, true }, { "schedule-picker", scene_dev_schedule, 600, 270, true }, { "keymap", scene_dev_keymap, 960, 420, true }, { "commit-graph", scene_dev_commits, 960, 380, true }, { "graph-view", scene_dev_graph, 1000, 400, true }, { "waterfall", scene_dev_waterfall, 1000, 420, true }, { "trace-view", scene_dev_trace, 1000, 380, true },
         { "heatmap", scene_heatmap, 900, 330, true }, { "calendar-heatmap", scene_calendar_heatmap, 880, 220, true },
         { "treemap-radar", scene_treemap_radar, 1000, 370, true }, { "funnel-split", scene_funnel_split, 1000, 330, true },
-        { "sankey", scene_sankey, 900, 360, true }, { "bar-list-rings", scene_bar_list_rings, 860, 260, true },
+        { "month-calendar", scene_month_calendar, 880, 720, true }, { "file-browser", scene_file_browser, 900, 460, true }, { "image-viewer", scene_image_viewer, 900, 380, true }, { "tour", scene_tour, 820, 420, true }, { "gauges", scene_gauges, 760, 250, true }, { "candlestick", scene_candlestick, 860, 400, true }, { "sankey", scene_sankey, 900, 360, true }, { "bar-list-rings", scene_bar_list_rings, 860, 260, true },
         { "scatter", scene_scatter, 860, 360, true },
         { "text-effects", scene_text_effects, 760, 220, true }, { "loaders", scene_loaders, 520, 110, true },
         { "dock", scene_dock, 760, 200, true }, { "tiles", scene_tiles, 360, 360, true },
@@ -3259,10 +4729,24 @@ int main(int argc, char **argv) {
         { "reasoning-tools", scene_reasoning_tools, 680, 640, true }, { "agent-plan", scene_agent_plan, 820, 340, true },
         { "sources", scene_sources, 680, 380, true }, { "composer", scene_composer, 640, 190, true }, { "model-picker", scene_model_picker, 380, 300, true },
         { "voice-orb", scene_voice_orb, 760, 230, true }, { "suggestions", scene_suggestions, 640, 260, true },
+        { "voice-wave", scene_voice_wave, 620, 290, true, false, CUI_ACCENT_GREEN }, { "voice-recorder", scene_voice_recorder, 620, 270, true, false, CUI_ACCENT_GREEN },
+        { "voice-note", scene_voice_note, 620, 190, true, false, CUI_ACCENT_GREEN }, { "voice-session", scene_voice_session, 660, 290, true, false, CUI_ACCENT_GREEN },
         { "app-chrome", scene_app_chrome, 900, 440, true }, { "menu-bar", scene_menu_bar, 640, 360, true },
         { "docking", scene_docking, 960, 560, true },
         { "toolbar", scene_toolbar, 640, 370, true }, { "status-bar", scene_status_bar, 820, 160, true },
         { "document-tabs", scene_document_tabs, 720, 230, true },
+        { "dot-chart", scene_dot_chart, 900, 280, true, false, CUI_ACCENT_BLUE }, { "chart-annotations", scene_chart_annotations, 860, 300, true, false, CUI_ACCENT_BLUE },
+        { "event-track", scene_event_track, 760, 130, true, false, CUI_ACCENT_BLUE }, { "readouts", scene_readouts, 860, 160, true, false, CUI_ACCENT_BLUE },
+        { "dot-display", scene_dot_display, 420, 200, true, false, CUI_ACCENT_BLUE },
+        { "grouped-toolbar", scene_grouped_toolbar, 620, 220, true }, { "format-bar", scene_format_bar, 640, 330, true, false, CUI_ACCENT_GREEN },
+        { "live-cursors", scene_live_cursors, 760, 416, true }, { "canvas-controls", scene_canvas_controls, 760, 376, true },
+        { "result-card", scene_result_card, 440, 560, true }, { "veil", scene_veil, 480, 330, true }, { "selection-bar", scene_selection_bar, 600, 400, true, false, CUI_ACCENT_GREEN },
+        { "tw-studio", scene_tw_studio, 1200, 675, true, false, CUI_ACCENT_NEUTRAL }, { "tw-audio", scene_tw_audio, 960, 540, true, false, CUI_ACCENT_NEUTRAL },
+        { "tw-markets", scene_tw_markets, 1200, 675, true, false, CUI_ACCENT_NEUTRAL }, { "tw-calendar", scene_tw_calendar, 1200, 675, true, false, CUI_ACCENT_NEUTRAL },
+        { "status-tag", scene_status_tag, 620, 270, true }, { "ratio-slider", scene_ratio_slider, 620, 180, true },
+        { "gradient-slider", scene_gradient_slider, 680, 250, true }, { "step-slider", scene_step_slider, 680, 150, true },
+        { "palette-strip", scene_palette_strip, 680, 150, true }, { "aspect-picker", scene_aspect_picker, 680, 160, true },
+        { "option-action", scene_option_action, 680, 150, true }, { "seed-field", scene_seed_field, 680, 240, true },
     };
     cui_sw_renderer *sw = cui_sw_create();
     if (argc <= 2 || strcmp(argv[2], "button-states") == 0) { render_states(dir, false, sw); render_states(dir, true, sw); }
